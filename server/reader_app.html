@@ -139,9 +139,14 @@
     <details><summary>최근 번역 요청 20건</summary><ul id="usage-recent"></ul></details>
   </section>
   <p class="muted">전체 삭제는 읽은 회차·위치, 회차 목록, 저장 본문과 수집 작업을 제거합니다. 다른 기기에는 다음 동기화 때 반영됩니다. 사용량 이력은 작품 연결 정보를 제거한 뒤 누적 집계에 남으며 재업로드 방지용 삭제 표시와 기존 서버 백업도 남습니다.</p>
-  <section class="card"><h2>수집 도메인 등록</h2>
+  <section class="card"><h2>수집 도메인 관리</h2>
     <form id="source-add-form" class="toolbar"><input id="source-add-host" aria-label="새 수집 도메인" placeholder="예: toki33.com" maxlength="80" autocapitalize="none" spellcheck="false" required><button>도메인 등록</button></form>
     <p class="muted">newtoki숫자.org · toki숫자.com · www.69shuba.com을 지원합니다. https://와 경로 없이 입력하세요. 작품의 같은 사이트 계열 안에서 출처를 변경할 수 있습니다.</p>
+    <form id="source-delete-form" class="toolbar">
+      <label for="source-delete-host">삭제할 도메인</label><select id="source-delete-host" aria-describedby="source-delete-help" required></select>
+      <button class="danger" disabled>도메인 삭제</button>
+    </form>
+    <p id="source-delete-help" class="muted">사용 중인 도메인은 작품의 출처를 먼저 변경해야 삭제할 수 있습니다.</p>
   </section>
   <details class="card"><summary>작품 백업 파일 복원</summary>
     <p class="muted">작품별 JSON 파일(최대 32 MB)을 복원합니다. 같은 작품의 목록·본문·읽은 위치를 교체하며, 다른 작품과 계정은 유지합니다. 복원 후 수집은 일시정지됩니다. 백업은 암호화되지 않으므로 안전하게 보관하세요.</p>
@@ -413,6 +418,16 @@
     history.replaceState({},'', '/app/manage');note('manage-message','저장 현황 불러오는 중…');
     try {
       const result=await api('manage'),rows=result.works,list=$('manage-list');list.replaceChildren();
+      const deleteHost=$('source-delete-host'),selectedHost=deleteHost.value;
+      const usedHosts=new Set(rows.map(row=>row.host));
+      const placeholder=node('option','도메인 선택');placeholder.value='';
+      deleteHost.replaceChildren(placeholder,...result.sources.map(host=>{
+        const option=node('option',host+(usedHosts.has(host)?' (사용 중)':''));
+        option.value=host;option.disabled=usedHosts.has(host);return option;
+      }));
+      deleteHost.value=result.sources.includes(selectedHost)&&!usedHosts.has(selectedHost)?selectedHost:'';
+      deleteHost.onchange=()=>{$('source-delete-form').querySelector('button').disabled=!deleteHost.value;};
+      deleteHost.onchange();
       for(const row of rows) {
         const card=node('section','');card.className='card';card.dataset.workId=row.work_id;
         card.append(node('h2',row.title));
@@ -549,6 +564,17 @@
       $('source-add-host').value='';await manageScreen();
       note('manage-message',result.host+' 등록 완료. 적용할 작품의 수집 도메인을 변경하세요.');
     } catch(e){note('manage-message','등록 실패: '+e.message);} finally {button.disabled=false;}
+  };
+  $('source-delete-form').onsubmit=async e=>{
+    e.preventDefault();const button=e.submitter,select=$('source-delete-host'),host=select.value;
+    if(!host || !confirm(`수집 도메인 ${host}을 목록에서 삭제할까요?`))return;
+    button.disabled=true;select.disabled=true;
+    try {
+      await api('manage/sources/delete',{host,confirm:true});
+      state.work=null;await manageScreen();
+      note('manage-message',host+' 삭제 완료');
+    } catch(e){note('manage-message','삭제 실패: '+e.message);}
+    finally {select.disabled=false;button.disabled=!select.value;}
   };
   $('restore-form').onsubmit=async e=>{
     e.preventDefault();const button=e.submitter;button.disabled=true;

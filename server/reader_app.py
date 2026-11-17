@@ -128,6 +128,7 @@ def init_db(connect):
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS reader_paused_sources (host TEXT PRIMARY KEY, error TEXT NOT NULL)")
         db.execute('CREATE TABLE IF NOT EXISTS reader_sources (host TEXT PRIMARY KEY)')
+        db.execute('CREATE TABLE IF NOT EXISTS reader_removed_sources (host TEXT PRIMARY KEY)')
         db.execute("""CREATE TABLE IF NOT EXISTS reader_work_settings (
             work_id TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
             prefetch INTEGER NOT NULL DEFAULT 2, cache_limit_mb INTEGER NOT NULL DEFAULT 0,
@@ -294,7 +295,15 @@ def set_work_source(db, work_id, host):
 def source_hosts(db, work_id=None):
     rows = db.execute("SELECT host FROM reader_sources UNION SELECT host FROM reader_works WHERE host!=''")
     hosts = HOSTS | {row[0] for row in rows if supported_host(row[0])}
+    hosts.difference_update(row[0] for row in db.execute('SELECT host FROM reader_removed_sources'))
     return sorted(host for host in hosts if work_id is None or (host in SHUBA_HOSTS) == shuba_work(work_id))
+
+
+def source_removed(db, host):
+    return db.execute('SELECT 1 FROM reader_removed_sources WHERE host=?', (host,)).fetchone() is not None
+
+
+REMOVED_SOURCE_ERROR = '삭제된 수집 도메인입니다. 다시 사용하려면 작품 관리에서 등록하세요.'
 
 
 def work_settings(db, work_id):
@@ -716,14 +725,30 @@ def handle_post(handler, connect, token, store_progress, delete_progress):
             result.pop('paragraphs', None)
             respond(handler, 200, {'translation': result})
         return
-    if path == '/app/api/manage/sources':
+    if path in ('/app/api/manage/sources', '/app/api/manage/sources/delete'):
         try:
             host = checked_host(data.get('host'))
+            deleting = path.endswith('/delete')
+            if deleting and data.get('confirm') is not True:
+                raise ValueError('도메인 삭제 확인이 필요합니다.')
         except ValueError as exc:
             respond(handler, 400, {'error': str(exc)})
             return
         with connect() as db:
-            db.execute('INSERT OR IGNORE INTO reader_sources(host) VALUES(?)', (host,))
+            db.execute('BEGIN IMMEDIATE')
+            if deleting:
+                if db.execute('SELECT 1 FROM reader_works WHERE host=? LIMIT 1', (host,)).fetchone():
+                    respond(handler, 409, {'error': '이 도메인을 사용 중인 작품의 수집 도메인을 먼저 변경하세요.'})
+                    return
+                if host not in source_hosts(db) and not source_removed(db, host):
+                    respond(handler, 404, {'error': '등록된 수집 도메인이 아닙니다.'})
+                    return
+                db.execute('INSERT OR IGNORE INTO reader_removed_sources(host) VALUES(?)', (host,))
+                db.execute('DELETE FROM reader_sources WHERE host=?', (host,))
+                db.execute('DELETE FROM reader_paused_sources WHERE host=?', (host,))
+            else:
+                db.execute('DELETE FROM reader_removed_sources WHERE host=?', (host,))
+                db.execute('INSERT OR IGNORE INTO reader_sources(host) VALUES(?)', (host,))
         respond(handler, 200, {'ok': True, 'host': host})
         return
     if path == '/app/api/manage/glossary':
@@ -755,6 +780,9 @@ def handle_post(handler, connect, token, store_progress, delete_progress):
         work_id, now = work['work_id'], int(time.time() * 1000)
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if source_removed(db, work['host']):
+                respond(handler, 409, {'error': REMOVED_SOURCE_ERROR})
+                return
             for table in ('reader_translations', 'reader_jobs', 'reader_episodes'):
                 db.execute(f'DELETE FROM {table} WHERE work_id=?', (work_id,))
             db.execute('''INSERT INTO reader_works(work_id,host,title,updated_at) VALUES(?,?,?,?)
@@ -861,6 +889,9 @@ def handle_post(handler, connect, token, store_progress, delete_progress):
             return
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if source_removed(db, host):
+                respond(handler, 409, {'error': REMOVED_SOURCE_ERROR})
+                return
             now = int(time.time() * 1000)
             db.execute("""UPDATE progress SET deleted=0,revision=revision+1,updated_at=?
                 WHERE kind='novel' AND work_id=? AND deleted=1""", (now, work_id))
@@ -883,6 +914,9 @@ def handle_post(handler, connect, token, store_progress, delete_progress):
             progress = db.execute("SELECT 1 FROM progress WHERE kind='novel' AND work_id=? AND deleted=0", (work_id,)).fetchone()
             if not work and not progress:
                 respond(handler, 404, {"error": "저장된 작품이 아닙니다."})
+                return
+            if source_removed(db, host):
+                respond(handler, 409, {'error': REMOVED_SOURCE_ERROR})
                 return
             set_work_source(db, work_id, host)
         respond(handler, 200, {"ok": True})

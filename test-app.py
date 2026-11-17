@@ -619,6 +619,45 @@ class ReaderAppTest(unittest.TestCase):
         self.assertIn('toki33.com', self.request('/app/api/work/888')[1]['sources'])
         self.assertEqual(self.request('/app/api/work/777/source', {'host':'toki33.com'})[0], 404)
 
+    def test_delete_unused_source_persists_and_can_be_registered_again(self):
+        register = '/app/api/manage/sources'
+        delete = register + '/delete'
+        source = '/app/api/work/999/source'
+        old, new = 'toki36.com', 'toki37.com'
+        removal = {'host': old, 'confirm': True}
+        self.assertEqual(self.request(delete, removal, cookie=False)[0], 401)
+        self.login()
+        self.assertEqual(self.request(delete, removal, app_header=False)[0], 403)
+        self.assertEqual(self.request(delete, {'host': old})[0], 400)
+        self.assertEqual(self.request(delete, removal)[0], 404)
+        self.assertEqual(self.request(source, {'host': old})[0], 200)
+        self.assertEqual(self.request(register, {'host': new})[0], 200)
+        with reader_sync.connect() as db:
+            db.execute("INSERT INTO reader_episodes VALUES('999','91',1,'91화',?,?,'ready','',1)",
+                       (f'https://{old}/novel/999/91', '["저장한 본문"]'))
+        old_backup = self.request('/app/api/manage/backup?work_id=999')[1]
+        self.assertEqual(self.request(delete, removal)[0], 409)
+        self.assertIn(old, self.request('/app/api/manage')[1]['sources'])
+        self.assertEqual(self.request(source, {'host': new})[0], 200)
+        migrated = self.request('/app/api/manage/backup?work_id=999')[1]
+        self.assertEqual(old_backup['progress'], migrated['progress'])
+        self.assertEqual(old_backup['episodes'][0]['paragraphs'], migrated['episodes'][0]['paragraphs'])
+        for _ in range(2):
+            self.assertEqual(self.request(delete, removal)[0], 200)
+        self.assertEqual(self.request(delete, {'host': 'toki32.com', 'confirm': True})[0], 200)
+        reader_sync.init_db()
+        for endpoint in ('/app/api/manage', '/app/api/work/999'):
+            sources = self.request(endpoint)[1]['sources']
+            self.assertIn(new, sources)
+            self.assertNotIn(old, sources)
+            self.assertNotIn('toki32.com', sources)
+        self.assertEqual(self.request(source, {'host': old})[0], 409)
+        self.assertEqual(self.request('/app/api/works', {'url': f'https://{old}/novel/999'})[0], 409)
+        self.assertEqual(self.request('/app/api/manage/restore', {'backup': old_backup, 'confirm': True})[0], 409)
+        self.assertEqual(self.request('/app/api/manage/backup?work_id=999')[1], migrated)
+        self.assertEqual(self.request(register, {'host': old})[0], 200)
+        self.assertIn(old, self.request('/app/api/work/999')[1]['sources'])
+
     def test_source_change_discards_inflight_results(self):
         self.login()
         for body_job in (False, True):
@@ -1727,6 +1766,17 @@ class ReaderAppTest(unittest.TestCase):
                 direct.reload()
                 expect(card.get_by_label('수집 도메인',exact=True)).to_have_value('toki33.com')
                 expect(card.get_by_role('button',name='도메인 변경',exact=True)).to_be_disabled()
+                delete_host=direct.get_by_label('삭제할 도메인')
+                expect(delete_host.locator('option[value="toki33.com"]')).to_be_disabled()
+                delete_host.select_option('toki32.com')
+                direct.once('dialog',lambda dialog: dialog.dismiss())
+                direct.get_by_role('button',name='도메인 삭제',exact=True).click()
+                expect(delete_host).to_have_value('toki32.com')
+                direct.once('dialog',lambda dialog: dialog.accept())
+                direct.get_by_role('button',name='도메인 삭제',exact=True).click()
+                expect(direct.locator('#manage-message')).to_have_text('toki32.com 삭제 완료')
+                expect(card.get_by_label('수집 도메인',exact=True).locator('option[value="toki32.com"]')).to_have_count(0)
+                expect(card).to_contain_text('본문 저장 3개')
                 for width in (390,1280):
                     direct.set_viewport_size({'width':width,'height':800})
                     self.assertTrue(direct.evaluate('document.documentElement.scrollWidth<=innerWidth'))
