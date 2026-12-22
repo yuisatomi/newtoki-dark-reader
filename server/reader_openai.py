@@ -171,6 +171,7 @@ def account_status():
         connected = bool(data.get('refresh_token') and data.get('access_token') and not data.get('needs_reauth'))
         return {'connected': connected, 'registered': bool(data.get('client_id')), 'email': str(data.get('email', '')),
                 'model': MODEL, 'model_available': bool(data.get('model_available') and connected),
+                'model_checked_at': data.get('model_checked_at'),
                 'error': str(data.get('error', ''))}
     except OpenAIError as error:
         return {'connected': False, 'registered': False, 'email': '', 'model': MODEL, 'model_available': False, 'error': str(error)}
@@ -193,7 +194,9 @@ def checked_tokens(tokens, client_id, nonce=None, subject=None, previous=None):
 
 
 def available_model(access_token):
-    models = request_json(API + '/models', token=access_token).get('models', [])
+    models = request_json(API + '/models', token=access_token).get('models')
+    if not isinstance(models, list):
+        raise OpenAIError('response', '모델 목록을 확인하지 못했습니다.')
     return any(isinstance(model, dict) and model.get('slug') == MODEL and model.get('visibility') == 'list' for model in models)
 
 
@@ -209,7 +212,8 @@ def import_credentials(data):
         raise OpenAIError('auth', '인증 정보가 만료되었습니다. PC에서 다시 연결하세요.')
     record = {key: data[key] for key in ('client_id', 'access_token', 'refresh_token', 'id_token', 'scopes', 'expires_at')}
     record.update(subject=identity['sub'], email=identity.get('email', ''),
-                  model_available=available_model(record['access_token']), needs_reauth=False, error='')
+                  model_available=available_model(record['access_token']), model_checked_at=int(time.time()*1000),
+                  needs_reauth=False, error='')
     if not record['model_available']:
         raise OpenAIError('model', '이 ChatGPT 계정에서는 GPT-6 Luna를 사용할 수 없습니다.')
     with credential_lock():
@@ -219,7 +223,7 @@ def import_credentials(data):
         atomic_json(state_dir() / 'credentials.json', record)
 
 
-def access_token(force=False, rejected_token=None):
+def access_token(force=False, rejected_token=None, *, checking_model=False):
     with credential_lock():
         record = load_credentials()
         if not record.get('refresh_token') or record.get('needs_reauth'):
@@ -251,9 +255,27 @@ def access_token(force=False, rejected_token=None):
                     record.update(needs_reauth=True, error='ChatGPT 인증이 만료되거나 해제되었습니다. PC에서 다시 연결하세요.')
                     atomic_json(state_dir() / 'credentials.json', record)
                 raise
-        if not record.get('model_available'):
+        if not checking_model and not record.get('model_available'):
             raise OpenAIError('model', '이 ChatGPT 계정에서는 GPT-6 Luna를 사용할 수 없습니다.')
         return record['access_token']
+
+
+def check_model():
+    """Check model entitlement without submitting any text for translation."""
+    token = access_token(checking_model=True)
+    try:
+        available = available_model(token)
+    except OpenAIError as error:
+        if error.code != 'auth':
+            raise
+        token = access_token(force=True, rejected_token=token, checking_model=True)
+        available = available_model(token)
+    with credential_lock():
+        record = load_credentials()
+        if record.get('access_token') != token or record.get('needs_reauth'):
+            raise OpenAIError('auth', '검사 중 연결 정보가 바뀌었습니다. 다시 확인하세요.')
+        record.update(model_available=available, model_checked_at=int(time.time()*1000))
+        atomic_json(state_dir() / 'credentials.json', record)
 
 
 def disconnect():

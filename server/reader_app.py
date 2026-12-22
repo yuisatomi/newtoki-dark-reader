@@ -36,7 +36,7 @@ VERIFICATION_PATH = re.compile(rf"^/app/api/work/({WORK_ID_PATTERN})/verificatio
 EPISODE_PATH = re.compile(rf"^/app/api/episode/({WORK_ID_PATTERN})/([0-9]{{1,128}})$")
 RETRY_PATH = re.compile(rf"^/app/api/episode/({WORK_ID_PATTERN})/([0-9]{{1,128}})/retry$")
 TRANSLATE_PATH = re.compile(rf"^/app/api/episode/({WORK_ID_PATTERN})/([0-9]{{1,128}})/translate$")
-BACKUP_LIMIT = 32 * 1024 * 1024
+BACKUP_LIMIT = 64 * 1024 * 1024
 CHAPTER_NUMBER = re.compile(r'^\s*(?:第\s*\d+\s*章|(?:제\s*)?\d+\s*(?:화|회(?:차)?))\s*[:：.·-]?\s*')
 NOTICE_TITLE = re.compile(r'''
     ^(?:
@@ -94,6 +94,11 @@ def memory_usage():
 
 def resource_snapshot(db):
     result = {'sampled_at': int(time.time()*1000), 'memory': memory_usage(), 'disk': None, 'database': None}
+    try:
+        report = json.loads(Path('/var/lib/reader-maintenance/latest.json').read_text(encoding='utf-8'))
+        result['cleanup'] = {key: int(report[key]) for key in ('timestamp', 'before', 'after', 'removed')}
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        result['cleanup'] = None
     # Use the actual connected DB location, not a second environment/default path.
     database = next((row[2] for row in db.execute('PRAGMA database_list') if row[1]=='main'), '')
     if not database:
@@ -168,6 +173,24 @@ def init_db(connect):
         db.execute("CREATE INDEX IF NOT EXISTS reader_episode_order ON reader_episodes(work_id, ordinal)")
         if 'run_token' not in {row[1] for row in db.execute('PRAGMA table_info(reader_jobs)')}:
             db.execute("ALTER TABLE reader_jobs ADD COLUMN run_token TEXT NOT NULL DEFAULT ''")
+        # Older refreshes could leave two episode IDs at the same position.
+        for row in db.execute("""SELECT DISTINCT work_id FROM (
+                SELECT work_id FROM reader_episodes WHERE ordinal>0
+                GROUP BY work_id,ordinal HAVING count(*)>1)""").fetchall():
+            key = row[0]
+            ids = db.execute("SELECT episode_id FROM reader_episodes WHERE work_id=? AND ordinal>0 ORDER BY ordinal,rowid", (key,)).fetchall()
+            db.executemany("UPDATE reader_episodes SET ordinal=? WHERE work_id=? AND episode_id=?",
+                           [(i,key,item[0]) for i,item in enumerate(ids,1)])
+        # The last waiting job can disappear on restore, deletion, retry or a host change.
+        # Keep a shared host paused if any other work is still awaiting confirmation.
+        orphan_sql = """DELETE FROM reader_paused_sources WHERE NOT EXISTS (
+            SELECT 1 FROM reader_jobs j JOIN reader_works w ON w.work_id=j.work_id
+            WHERE j.state='verification' AND w.host=reader_paused_sources.host)"""
+        db.execute(orphan_sql)
+        for name, event in [('delete','DELETE'), ('update','UPDATE OF state')]:
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS reader_release_pause_{name}
+                AFTER {event} ON reader_jobs WHEN OLD.state='verification'
+                BEGIN {orphan_sql}; END""")
         repair_shuba_order(db)
     reader_translate.init_db(connect)
 
@@ -180,7 +203,7 @@ def repair_shuba_order(db, work_id=None):
         if not shuba_work(key):
             continue
         chapters = [tuple(row) for row in db.execute(
-            'SELECT episode_id,title,source_url FROM reader_episodes WHERE work_id=? ORDER BY ordinal', (key,))]
+            'SELECT episode_id,title,source_url FROM reader_episodes WHERE work_id=? AND ordinal>0 ORDER BY ordinal', (key,))]
         ordered = chronological_shuba_chapters(chapters)
         if ordered != chapters:
             changed += db.executemany('UPDATE reader_episodes SET ordinal=? WHERE work_id=? AND episode_id=? AND ordinal!=?',
@@ -216,11 +239,9 @@ def enqueue(db, work_id, episode_id="", force=False):
     db.execute("""
         INSERT INTO reader_jobs(work_id,episode_id,state,updated_at) VALUES(?,?,'queued',?)
         ON CONFLICT(work_id,episode_id) DO UPDATE SET
-          state=CASE WHEN ? AND reader_jobs.state!='running' THEN 'queued' ELSE reader_jobs.state END,
-          error=CASE WHEN ? AND reader_jobs.state!='running' THEN '' ELSE reader_jobs.error END,
-          attempts=CASE WHEN ? AND reader_jobs.state!='running' THEN 0 ELSE reader_jobs.attempts END,
-          updated_at=CASE WHEN ? AND reader_jobs.state!='running' THEN excluded.updated_at ELSE reader_jobs.updated_at END
-    """, (work_id, episode_id, now, int(force), int(force), int(force), int(force)))
+          state='queued', error='', attempts=0, updated_at=excluded.updated_at
+        WHERE ? AND reader_jobs.state NOT IN ('running','verification')
+    """, (work_id, episode_id, now, int(force)))
 
 
 def queue_prefetch(db, work_id, episode_id):
@@ -229,7 +250,7 @@ def queue_prefetch(db, work_id, episode_id):
         return
     rows = db.execute("""
         SELECT episode_id,state FROM reader_episodes
-        WHERE work_id=? AND ordinal >= (SELECT ordinal FROM reader_episodes WHERE work_id=? AND episode_id=?)
+        WHERE work_id=? AND ordinal >= (SELECT ordinal FROM reader_episodes WHERE work_id=? AND episode_id=? AND ordinal>0)
         ORDER BY ordinal LIMIT ?
     """, (work_id, work_id, episode_id, settings['prefetch'] + 1)).fetchall()
     for row in rows:
@@ -252,7 +273,7 @@ def queue_translation_prefetch(db):
         if not shuba_work(work_id):
             continue
         episodes = db.execute("""SELECT * FROM reader_episodes WHERE work_id=? AND ordinal>(
-            SELECT ordinal FROM reader_episodes WHERE work_id=? AND episode_id=?)
+            SELECT ordinal FROM reader_episodes WHERE work_id=? AND episode_id=? AND ordinal>0)
             ORDER BY ordinal LIMIT ?""", (work_id, work_id, window['translation_anchor'], window['translation_prefetch'])).fetchall()
         for episode in episodes:
             desired.add((work_id, episode['episode_id']))
@@ -338,14 +359,17 @@ def cache_bytes(db, work_id):
 
 def export_work(db, work_id):
     if cache_bytes(db, work_id) > BACKUP_LIMIT - 1024:
-        raise ValueError('앱 백업은 작품당 32 MB까지 지원합니다. 큰 작품은 서버 DB 백업을 이용하세요.')
+        raise ValueError('앱 백업은 작품당 64 MB까지 지원합니다. 큰 작품은 서버 DB 백업을 이용하세요.')
     work = db.execute('SELECT work_id,host,title FROM reader_works WHERE work_id=?', (work_id,)).fetchone()
     progress = db.execute("SELECT episode_id,position,title FROM progress WHERE kind='novel' AND work_id=? AND deleted=0 AND episode_id!=''", (work_id,)).fetchone()
     if not work and not progress:
         raise ValueError('백업할 작품이 없습니다.')
     episodes = []
-    for row in db.execute('SELECT episode_id,ordinal,title,source_url,paragraphs_json FROM reader_episodes WHERE work_id=? ORDER BY ordinal', (work_id,)):
+    for row in db.execute('SELECT episode_id,ordinal,title,source_url,paragraphs_json FROM reader_episodes WHERE work_id=? ORDER BY ordinal<0,abs(ordinal),rowid', (work_id,)):
         item = dict(row)
+        if item['ordinal'] < 0:
+            item['archived'] = True
+            item['ordinal'] = -item['ordinal']
         content = item.pop('paragraphs_json')
         item['paragraphs'] = json.loads(content) if content else None
         episodes.append(item)
@@ -356,7 +380,8 @@ def export_work(db, work_id):
         result.update(version=2, translations=reader_translate.export_ready(db, work_id),
                       glossary=reader_translate.glossary(db, work_id))
     if len(json.dumps({'backup': result, 'confirm': True}, ensure_ascii=False).encode()) > BACKUP_LIMIT - 1024:
-        raise ValueError('앱 백업은 작품당 32 MB까지 지원합니다. 큰 작품은 서버 DB 백업을 이용하세요.')
+        raise ValueError('앱 백업은 작품당 64 MB까지 지원합니다. 큰 작품은 서버 DB 백업을 이용하세요.')
+    checked_backup(result)  # Never offer an export our restore parser rejects.
     return result
 
 
@@ -390,7 +415,7 @@ def checked_backup(data):
         eid, ordinal, url, paragraphs = (item.get(k) for k in ('episode_id', 'ordinal', 'source_url', 'paragraphs'))
         if not isinstance(eid, str) or not re.fullmatch(r'[0-9]{1,128}', eid) or eid in seen:
             raise ValueError('중복되거나 잘못된 회차 ID입니다.')
-        if type(ordinal) is not int or not 1 <= ordinal <= 1000000 or ordinal in ordinals:
+        if type(ordinal) is not int or not 1 <= ordinal <= 1000000 or type(item.get('archived',False)) is not bool:
             raise ValueError('회차 순서가 올바르지 않습니다.')
         if not isinstance(url, str) or len(url) > 2048:
             raise ValueError('회차 주소가 올바르지 않습니다.')
@@ -401,9 +426,17 @@ def checked_backup(data):
                 or not all(isinstance(p, str) for p in paragraphs)
                 or (data['version'] == 2 and not all(p.strip() for p in paragraphs))):
             raise ValueError('본문은 문자열 문단 목록이어야 합니다.')
+        if item.get('archived'):
+            ordinal = -ordinal
         result['episodes'].append(dict(episode_id=eid, ordinal=ordinal, title=title(item.get('title')), source_url=url, paragraphs=paragraphs))
         seen.add(eid)
         ordinals.add(ordinal)
+    if len(ordinals) != len(episodes):
+        # Preserve file order for ties in legacy exports. Do not guess which chapter disappeared.
+        for sign in (1,-1):
+            items = [x for x in result['episodes'] if x['ordinal'] * sign > 0]
+            for index, item in enumerate(sorted(items,key=lambda x: abs(x['ordinal'])),1):
+                item['ordinal'] = index * sign
     progress = data.get('progress')
     if progress is not None:
         if not isinstance(progress, dict):
@@ -459,6 +492,17 @@ def resume_completed_verifications(connect):
                 db.execute("UPDATE reader_jobs SET updated_at=0 WHERE work_id=? AND episode_id=?", (work_id, episode_id))
 
 
+def translation_account(connect):
+    info = reader_openai.account_status()
+    with connect() as db:
+        info['last_ready_at'] = db.execute(
+            "SELECT max(updated_at) FROM reader_translations WHERE state='ready'").fetchone()[0]
+        error = db.execute("""SELECT error,updated_at FROM reader_translations
+            WHERE state='error' AND code IN ('auth','access') ORDER BY updated_at DESC LIMIT 1""").fetchone()
+        info['last_auth_error'] = dict(error) if error else None
+    return info
+
+
 def handle_get(handler, connect, token):
     path = urlparse(handler.path).path
     if path.startswith('/app/fonts/'):
@@ -503,7 +547,7 @@ def handle_get(handler, connect, token):
         respond(handler, 401, {"error": "로그인이 필요합니다."})
         return
     if path == '/app/api/translation/account':
-        respond(handler, 200, reader_openai.account_status())
+        respond(handler, 200, translation_account(connect))
         return
     with connect() as db:
         if path == '/app/api/manage/resources':
@@ -610,7 +654,7 @@ def handle_get(handler, connect, token):
             work_id = match.group(1)
             work = db.execute("SELECT * FROM reader_works WHERE work_id=?", (work_id,)).fetchone()
             progress = db.execute("SELECT episode_id,position,title,revision,deleted FROM progress WHERE kind='novel' AND work_id=?", (work_id,)).fetchone()
-            episodes = db.execute("SELECT episode_id,ordinal,title,state,error FROM reader_episodes WHERE work_id=? ORDER BY ordinal", (work_id,)).fetchall()
+            episodes = db.execute("SELECT episode_id,ordinal,title,state,error FROM reader_episodes WHERE work_id=? ORDER BY ordinal<0,abs(ordinal),rowid", (work_id,)).fetchall()
             job = db.execute("SELECT state,error FROM reader_jobs WHERE work_id=? AND episode_id=''", (work_id,)).fetchone()
             respond(handler, 200, {"work": dict(work) if work else None,
                                    "sources": source_hosts(db, work_id),
@@ -634,6 +678,8 @@ def handle_get(handler, connect, token):
             queue_prefetch(db, work_id, episode_id)
             job = db.execute("SELECT state,error FROM reader_jobs WHERE work_id=? AND episode_id=?", (work_id, episode_id)).fetchone()
             result = reader_episode(row)
+            if row['ordinal'] < 0 and not row['paragraphs_json']:
+                result.update(state='archived', error='원본 목록에서 사라진 회차로 저장된 본문이 없습니다.')
             content = result.pop("paragraphs_json")
             result["paragraphs"] = json.loads(content) if content else None
             translation = reader_translate.status(db, row) if shuba_work(work_id) else None
@@ -690,6 +736,17 @@ def handle_post(handler, connect, token, store_progress, delete_progress):
             respond(handler, error.status, {'error': str(error)})
             return
         respond(handler, 200, result)
+        return
+    if path == '/app/api/translation/check':
+        try:
+            reader_openai.check_model()
+        except reader_openai.OpenAIError as error:
+            respond(handler, 400, {'error': str(error)})
+            return
+        except OSError:
+            respond(handler, 502, {'error': '연결 검사 결과를 확인하지 못했습니다. 잠시 후 다시 시도하세요.'})
+            return
+        respond(handler, 200, translation_account(connect))
         return
     if path == '/app/api/translation/disconnect':
         try:
@@ -1003,10 +1060,25 @@ def run_one_job(connect):
                     return True
                 now = int(time.time() * 1000)
                 db.execute("UPDATE reader_works SET title=?,updated_at=? WHERE work_id=?", (title, now, work_id))
+                # Negative positions retain disappeared chapters outside active navigation.
+                if not chapters:
+                    raise CrawlUnavailable("빈 목록으로 기존 회차를 갱신할 수 없습니다.")
+                live = {row[0] for row in chapters}
+                old_rows = db.execute("""SELECT episode_id,title FROM reader_episodes
+                    WHERE work_id=? ORDER BY ordinal<0,abs(ordinal),rowid""", (work_id,)).fetchall()
+                previous = {row['episode_id']:row for row in old_rows}
+                missing = [eid for eid in previous if eid not in live]
+                db.executemany("UPDATE reader_episodes SET ordinal=? WHERE work_id=? AND episode_id=?",
+                               [(-i, work_id, eid) for i,eid in enumerate(missing,1)])
+                db.executemany("DELETE FROM reader_jobs WHERE work_id=? AND episode_id=?",
+                               [(work_id,eid) for eid in missing])
                 for ordinal, (chapter_id, chapter_title, url) in enumerate(chapters, 1):
-                    db.execute('''DELETE FROM reader_translations WHERE work_id=? AND episode_id=? AND EXISTS (
-                        SELECT 1 FROM reader_episodes WHERE work_id=? AND episode_id=? AND title!=?)''',
-                        (work_id, chapter_id, work_id, chapter_id, chapter_title))
+                    before = previous.get(chapter_id)
+                    if before and before['title'] != chapter_title and shuba_work(work_id):
+                        # Do not load the entire original text of every chapter on list refresh.
+                        source = db.execute("""SELECT episode_id,title,paragraphs_json FROM reader_episodes
+                                               WHERE work_id=? AND episode_id=?""", (work_id, chapter_id)).fetchone()
+                        reader_translate.retitle(db, work_id, source, chapter_title)
                     db.execute("""
                         INSERT INTO reader_episodes(work_id,episode_id,ordinal,title,source_url,updated_at)
                         VALUES(?,?,?,?,?,?) ON CONFLICT(work_id,episode_id) DO UPDATE SET

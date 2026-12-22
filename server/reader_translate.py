@@ -37,6 +37,21 @@ def fingerprint(title, paragraphs):
     return hashlib.sha256(json.dumps([title, paragraphs], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
+def retitle(db, work_id, old, new_title):
+    """Only the source title changed. Keep validated Korean prose and its existing heading."""
+    if not old['paragraphs_json']:
+        return
+    paragraphs = json.loads(old['paragraphs_json'])
+    old_hash = fingerprint(old['title'], paragraphs)
+    new_hash = fingerprint(new_title, paragraphs)
+    args = (work_id, old['episode_id'], old_hash)
+    db.execute("""UPDATE OR REPLACE reader_translations SET source_hash=?
+        WHERE work_id=? AND episode_id=? AND source_hash=? AND state='ready'""", (new_hash,*args))
+    # Partial chunks may include title-dependent IDs and lengths. Invalidate late responses.
+    db.execute("""DELETE FROM reader_translations WHERE work_id=? AND episode_id=? AND source_hash=?
+        AND state!='ready'""", args)
+
+
 def episode_key(episode):
     return (episode['work_id'], episode['episode_id'], fingerprint(episode['title'], json.loads(episode['paragraphs_json'])), LANGUAGE, MODEL, PROMPT_VERSION)
 

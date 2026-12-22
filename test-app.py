@@ -603,7 +603,7 @@ class ReaderAppTest(unittest.TestCase):
         with reader_sync.connect() as db:
             jobs = [tuple(r) for r in db.execute("SELECT * FROM reader_jobs WHERE work_id='999' ORDER BY episode_id")]
             self.assertEqual([r[1:4] for r in jobs], [('', 'queued', 0), ('92','queued',0)])
-            self.assertEqual(db.execute('SELECT host FROM reader_paused_sources').fetchone()[0], 'newtoki1.org')
+            self.assertIsNone(db.execute('SELECT host FROM reader_paused_sources').fetchone())
         self.assertFalse(reader_app.run_one_job(reader_sync.connect), 'Keep the work paused')
         self.assertEqual(self.request(source, {'host':'toki33.com'})[0], 200)
         with reader_sync.connect() as db:

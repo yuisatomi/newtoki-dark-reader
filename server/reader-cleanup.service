@@ -1,0 +1,8 @@
+[Unit]
+Description=Reader backup and browser component retention
+
+[Service]
+Type=oneshot
+StateDirectory=reader-maintenance
+StateDirectoryMode=0755
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/reader_cleanup.py --apply
