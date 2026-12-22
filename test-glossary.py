@@ -182,6 +182,7 @@ class GlossaryTest(unittest.TestCase):
                     page = context.new_page()
                     page.goto(self.base+'/app/manage')
                     card = page.locator('#manage-list [data-work-id="69shuba-999"]')
+                    card.locator('.work-options > summary').click()
                     editor = card.get_by_label('작품별 용어집')
                     expect(editor).to_have_value('顾安=고안')
                     expect(page.locator('#manage-list [data-work-id="999"]').get_by_label('작품별 용어집')).to_have_count(0)

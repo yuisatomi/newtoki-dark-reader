@@ -70,6 +70,7 @@ class BackupBrowser(unittest.TestCase):
             page.goto(fixture.base+'/app/manage')
             page.locator('#token').fill(sync.SYNC_TOKEN)
             page.locator('#login-form button').first.click()
+            page.locator('.work-options > summary').click()
             with page.expect_download() as result:
                 page.get_by_role('button',name='작품 백업',exact=True).click()
             download = result.value
@@ -77,6 +78,7 @@ class BackupBrowser(unittest.TestCase):
             raw = download.path().read_bytes()
             data = json.loads(gzip.decompress(raw))
             self.assertIn('checksum',data)
+            page.locator('#tab-server').click()
             page.locator('#restore-form').evaluate('(form)=>form.closest("details").open=true')
             def upload(payload):
                 page.locator('#restore-file').set_input_files(dict(name='test.json.gz',mimeType='application/gzip',buffer=payload))

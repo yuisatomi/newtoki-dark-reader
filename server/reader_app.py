@@ -554,6 +554,27 @@ def handle_get(handler, connect, token):
             db.execute('BEGIN')
             resources = resource_snapshot(db)
             resources['translation_usage'] = reader_usage.snapshot(db)
+            db.create_function('reader_notice', 3, lambda state,error,title:
+                int(bool(title and is_notice(dict(state=state,error=error,title=title)))))
+            for label, table, condition in [('collection','reader_jobs',"j.state!='done'"),
+                                            ('translation','reader_translations',"j.state!='ready'")]:
+                if label == 'collection':
+                    condition += """ AND NOT (j.state='error' AND EXISTS (
+                        SELECT 1 FROM reader_episodes n WHERE n.work_id=j.work_id AND n.episode_id=j.episode_id
+                            AND reader_notice(n.state,n.error,n.title)))"""
+                summary = db.execute(f'''SELECT j.state,count(*) FROM {table} j WHERE {condition}
+                                         GROUP BY j.state''').fetchall()
+                tasks = db.execute(f'''SELECT j.work_id,w.title AS work_title,e.title AS episode_title,
+                    j.episode_id,j.state,j.error,COALESCE(s.paused,0) AS paused
+                    FROM {table} j JOIN reader_works w USING(work_id)
+                    LEFT JOIN reader_episodes e USING(work_id,episode_id)
+                    LEFT JOIN reader_work_settings s USING(work_id)
+                    WHERE {condition} ORDER BY CASE j.state WHEN 'running' THEN 0 WHEN 'verification' THEN 1
+                    WHEN 'error' THEN 2 ELSE 3 END,j.updated_at DESC LIMIT 30''').fetchall()
+                resources[label+'_queue'] = {'counts':dict(summary),'items':[dict(row) for row in tasks]}
+            account = reader_openai.account_status()
+            resources['translation_model'] = {'model':account.get('model'),'connected':account.get('connected'),
+                                              'available':account.get('model_available')}
             respond(handler, 200, resources)
             return
         if path == '/app/api/manage/backup':
@@ -654,7 +675,11 @@ def handle_get(handler, connect, token):
             work_id = match.group(1)
             work = db.execute("SELECT * FROM reader_works WHERE work_id=?", (work_id,)).fetchone()
             progress = db.execute("SELECT episode_id,position,title,revision,deleted FROM progress WHERE kind='novel' AND work_id=?", (work_id,)).fetchone()
-            episodes = db.execute("SELECT episode_id,ordinal,title,state,error FROM reader_episodes WHERE work_id=? ORDER BY ordinal<0,abs(ordinal),rowid", (work_id,)).fetchall()
+            episodes = db.execute("""SELECT episode_id,ordinal,title,state,error, EXISTS (
+                SELECT 1 FROM reader_translations t WHERE t.work_id=e.work_id AND t.episode_id=e.episode_id
+                AND t.state='ready' AND t.language=? AND t.model=? AND t.prompt_version=?) AS translated
+                FROM reader_episodes e WHERE work_id=? ORDER BY ordinal<0,abs(ordinal),rowid""",
+                (reader_translate.LANGUAGE, reader_translate.MODEL, reader_translate.PROMPT_VERSION, work_id)).fetchall()
             job = db.execute("SELECT state,error FROM reader_jobs WHERE work_id=? AND episode_id=''", (work_id,)).fetchone()
             respond(handler, 200, {"work": dict(work) if work else None,
                                    "sources": source_hosts(db, work_id),

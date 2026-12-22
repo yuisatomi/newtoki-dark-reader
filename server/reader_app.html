@@ -20,7 +20,19 @@
   input,select { padding:9px 11px; min-width:0; }
   input[type=range] { padding:0; accent-color:var(--primary); width:100%; }
   a { color:var(--accent); }
-  .shell { max-width:var(--width); margin:auto; padding:20px 18px 120px; }
+  .shell { max-width:960px; margin:auto; padding:20px max(16px,env(safe-area-inset-right)) 100px max(16px,env(safe-area-inset-left)); }
+  #login { max-width:480px; padding-top:10vh; }
+  #login-form { display:grid; grid-template-columns:minmax(0,1fr); }
+  #account { max-width:760px; overflow-wrap:anywhere; }
+  .icon { width:1.18em;height:1.18em;vertical-align:-.22em;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;pointer-events:none; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  button { min-height:44px; touch-action:manipulation; }
+  @media (hover:hover) { button:enabled:hover { border-color:var(--accent); } }
+  button:enabled:active { filter:brightness(.87); }
+  dialog,#settings,#episode-list,.cached-episodes ul { overscroll-behavior:contain; }
+  #toast { position:fixed; bottom:calc(22px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); z-index:30; max-width:calc(100% - 32px); width:max-content; padding:12px 18px; border-radius:12px; background:var(--title); color:var(--bg); box-shadow:0 4px 20px #0003; font-size:.92rem; pointer-events:none; overflow-wrap:anywhere; }
+  #toast:empty { display:none; }
+  body:has(#reader:not(.hidden)) #toast {bottom:calc(var(--nav-height,98px) + 12px)}
   header,.toolbar,.item,.controls { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
   header { justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:12px; }
   h1 { font-size:1.25rem; margin:0; color:var(--title); }
@@ -47,7 +59,43 @@
   .toolbar { margin:14px 0; }
   .toolbar input { flex:1; }
   .hidden { display:none !important; }
-  #episode-list { max-height:60vh; overflow:auto; }
+  #home { max-width:900px; }
+  #home h1,#home button,#shelf-tools {display:flex;align-items:center;justify-content:center;gap:7px}
+  #home button {min-height:44px}
+  #home input,#home select {min-height:44px;max-width:100%}
+  #home #work-title,#home #resume-title,#library-list small,#resume-detail {overflow-wrap:anywhere}
+  #home .message:empty {display:none}
+  #home .item strong {white-space:normal;overflow-wrap:anywhere}
+  #library-list .item {gap:8px}
+  #library-list small {display:block;line-height:1.55}
+  #library-list .shelf-actions {width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  #library-list .favorite {padding:8px;min-width:44px}
+  .favorite[aria-pressed=true] svg {fill:currentColor;color:var(--accent)}
+  #shelf-tools {flex-wrap:wrap}
+  #shelf-tools input,#chapter-search {flex:1 1 140px}
+  #resume-card {border-inline-start:4px solid var(--primary)}
+  #resume-card h2 {font-size:1.35rem;margin:8px 0}
+  #resume-card progress {display:block;width:100%;height:9px;margin:12px 0;accent-color:var(--primary)}
+  #shelf-results {margin:22px 0 6px}
+  #library-list {margin-top:6px}
+  #episode-list {max-height:60vh;overflow:auto;overscroll-behavior:contain;margin-top:8px;padding:8px}
+  #episode-list summary {padding:14px;cursor:pointer}
+  #home #episode-list button {display:grid;grid-template-columns:1fr auto;justify-items:start;align-items:center;overflow-wrap:anywhere}
+  #episode-list button::after {content:attr(data-status);color:var(--muted);font-size:.8rem;max-width:8em;text-align:right}
+  #episode-list button.current {box-shadow:inset 4px 0 var(--primary);font-weight:bold}
+  #episode-list button.current::after {color:var(--accent)}
+  #work .toolbar {margin:8px 0}
+  @media(max-width:560px){
+    #home .controls {gap:5px}
+    #home header button {font-size:.875rem;padding:7px}
+    #library-list .item>div:first-child {flex-basis:100%}
+    #library-list .item>button {font-size:.875rem;padding:8px}
+    #library-list .favorite {margin-inline-start:auto}
+    #home #chapter-filters {gap:5px}
+    #chapter-filters button {font-size:.875rem;padding:8px}
+    #home #episode-list button {grid-template-columns:1fr;padding:10px;gap:4px}
+    #episode-list button::after {max-width:none;text-align:left}
+  }
   #episode-list button { width:100%; text-align:left; margin:3px 0; }
   #episode-list button.current { border-color:var(--primary); }
   #reader { max-width:var(--width); margin:auto; padding:24px 20px 145px; }
@@ -55,17 +103,55 @@
   #content { font-size:var(--font); line-height:var(--lh); letter-spacing:.01em; word-break:break-word; overflow-wrap:break-word; }
   #content p { margin:0 0 1.2em; }
   #content:lang(ko) p { font-family:'Maru Buri','Noto Sans KR','Malgun Gothic',sans-serif; }
-  #reader-nav { position:fixed; bottom:0; left:0; right:0; z-index:10; display:flex; flex-wrap:wrap;
-    justify-content:center; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+  #reader-nav { position:fixed; bottom:0; left:0; right:0; z-index:10; display:grid;
+    grid-template-columns:repeat(5,minmax(0,116px)); justify-content:center; gap:4px;
+    padding:4px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
     background:var(--bg); border-top:1px solid var(--border); }
-  #settings { position:fixed; right:12px; bottom:75px; z-index:11; width:min(280px,calc(100vw - 24px));
-    padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:0 8px 28px #0006; }
-  #settings label { display:block; margin:10px 0; font-size:.83rem; color:var(--muted); }
-  #settings label span { float:right; }
-  #reader-nav button { flex:1 1 auto; max-width:130px; }
-  #reader-status { flex-basis:100%; text-align:center; font-size:.85rem; color:var(--text); }
-  #save-feedback { margin-left:10px; }
-  #reader-nav.collapsed { transform:translateY(110%); visibility:hidden; }
+  #reader-nav>button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    min-width:0; min-height:48px; padding:4px 0; font-size:13px; line-height:1.25; background:none; border-color:transparent; }
+  #reader-nav>button:active { background:var(--button); }
+  #reader-nav>button:focus-visible { outline:2px solid var(--accent); }
+  @media(hover:hover) { #reader-nav>button:hover:enabled { background:var(--button); } }
+  #reader-nav #next,#reader-nav #manual-save.saved {color:var(--accent);font-weight:700}
+  #reader-status {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;
+    min-height:24px; text-align:center; font-size:.82rem; color:var(--muted); font-variant-numeric:tabular-nums;}
+  #reader-language {padding:3px 8px;font-size:inherit;color:var(--accent);min-height:32px;}
+  #save-feedback:not(:empty) {position:absolute;bottom:calc(100% + 8px);padding:7px 12px;max-width:95%;
+    background:var(--surface); color:var(--title);border:1px solid var(--border);border-radius:10px;}
+  #reading-meter {position:fixed;top:0;left:0;right:0;height:3px;z-index:9;background:var(--accent);transform-origin:left;pointer-events:none;}
+  #reader-nav.collapsed {transform:translateY(110%);visibility:hidden;}
+  #reader-message:empty {display:none}
+  #reader-message.duplicate-notice {display:none}
+  #content {margin-top:1em}
+  #settings {position:fixed; right:max(14px,env(safe-area-inset-right)); bottom:calc(var(--nav-height,98px) + 8px); z-index:15;
+    width:min(348px,calc(100vw - 28px));max-height:calc(100dvh - var(--nav-height,98px) - 24px - env(safe-area-inset-top));
+    overflow:auto;overscroll-behavior:contain;padding:0 16px 14px;background:var(--surface);border:1px solid var(--border);
+    box-shadow:0 8px 28px #0004;border-radius:16px;}
+  #settings .panel-title {position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:var(--surface);padding:6px 0;}
+  #settings .panel-title button {padding:0;display:grid;place-items:center;background:transparent;border:0}
+  #settings button {min-height:44px;min-width:44px;}
+  #settings .themes,#settings .links {display:flex;gap:6px;}
+  #settings .themes button,#settings .links button {flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 2px;font-size:.88rem;}
+  #settings button[aria-pressed=true] {background:var(--primary);color:white;border-color:var(--primary);font-weight:700;}
+  #settings .adjustment {margin-top:12px}
+  #settings label,#settings summary {font-size:.9rem;display:block;color:var(--title);}
+  #settings summary {display:list-item;cursor:pointer;padding:12px 0;}
+  #settings label span {float:right;color:var(--accent);font-variant-numeric:tabular-nums;}
+  #settings .steps {display:flex;align-items:center;gap:8px}
+  #settings .steps button {padding:0;background:transparent;border:0;font-size:1.25rem;}
+  #settings input[type=range] {height:36px;margin:0;}
+  #settings .option {display:flex;align-items:center;min-height:44px;gap:8px;}
+  #settings input[type=checkbox] {width:18px;height:18px;accent-color:var(--primary);}
+  #settings details,#settings .links {border-top:1px solid var(--border);}
+  #settings .links {padding-top:12px}
+  #settings #reset-reading {width:100%;margin-bottom:10px}
+  @media(max-width:600px), (max-height:510px) {
+    #settings {bottom:0;max-height:calc(92dvh - env(safe-area-inset-top));padding-bottom:calc(14px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;}
+    #settings .adjustment:has(#width) {display:none}
+    #reader {padding:16px 17px calc(140px + env(safe-area-inset-bottom))}
+    #reader:has(+ #settings:not(.hidden)) #reader-nav {visibility:hidden}
+  }
+  @media(max-width:600px) { #settings {width:100%;right:0;} }
   #progress-notice { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
     z-index:12; width:min(680px,calc(100% - 20px)); padding:12px; border:1px solid var(--accent); border-radius:10px;
     background:var(--surface); box-shadow:0 4px 18px #0005; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -78,10 +164,53 @@
   #site-image { display:block; width:100%; min-width:900px; max-width:none; cursor:pointer; touch-action:pan-x pan-y pinch-zoom; }
   #site-image:focus-visible { outline:3px solid var(--primary); outline-offset:-3px; }
   #site-target { overflow-wrap:anywhere; }
-  @media(max-width:600px) { #reader { padding:16px 17px 110px; } #reader-nav { gap:5px; } #reader-nav button { padding:9px 4px; font-size:.9rem; } }
+
+  #manage-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:16px 0 4px;background:var(--surface);padding:4px;border-radius:12px}
+  #manage-tabs button {background:none;border:1px solid transparent;padding:8px 2px;min-height:44px}
+  #manage-tabs button[aria-pressed=true] {background:var(--primary);color:white;font-weight:700}
+  #manage-search {width:100%}
+  #manage .card h2 {margin-top:0}
+  #manage-list .controls,#glossary-links {display:flex;gap:8px;flex-wrap:wrap}
+  #manage-list button,#manage-list select,#glossary-links button {max-width:100%;min-height:44px;overflow-wrap:anywhere}
+  #manage-list details,#manage details summary {padding:8px 0}
+  #manage details summary {cursor:pointer;color:var(--accent)}
+  #manage .work-options {margin-top:12px;border-top:1px solid var(--border)}
+  #manage .work-options form {margin:10px 0}
+  #manage .work-options form p,#manage .work-options .muted {font-size:.88rem;color:var(--muted)}
+  #manage .work-options .danger {margin:4px}
+  #manage li,#manage p {overflow-wrap:anywhere}
+  #manage .jobs {max-height:42dvh;overflow:auto;overscroll-behavior:contain;padding:0;list-style:none}
+  #manage .jobs li {padding:10px 0;border-top:1px solid var(--border)}
+  #manage .jobs small {display:block;color:var(--muted)}
+  #manage-message {margin:8px 0}
+  #manage-list .cached-episodes ul {overscroll-behavior:contain}
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3.5" d="M5 12h.1M12 12h.1M19 12h.1"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 6 0 1 1 16 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><path d="M3 4h18v7H3zM3 13h18v7H3zM6 7.5h1M6 16.5h1"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+  <symbol id="i-translate" viewBox="0 0 24 24"><path d="M2 6h13M8 3v3M5 9q2 5 7 7M12 6Q10 14 3 17m10 4 4-11 5 11m-7-4h5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+</defs></svg>
+<div id="toast" role="status" aria-atomic="true"></div>
 <main class="shell hidden" id="login">
   <h1>소설 읽기</h1>
   <div class="card">
@@ -95,9 +224,21 @@
   </div>
 </main>
 <main class="shell hidden" id="home">
-  <header><h1>📚 소설 읽기</h1><div class="controls"><button id="manage-open">작품 관리</button><button id="account-open">계정·기기</button><button id="logout">로그아웃</button></div></header>
+  <header><h1><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>내 서재</h1><div class="controls"><button id="manage-open">작품 관리</button><button id="account-open">계정·기기</button><button id="logout">로그아웃</button></div></header>
   <section id="library">
-    <div class="toolbar"><input id="add-url" type="url" placeholder="소설 작품 또는 회차 URL"><button class="primary" id="add-work">작품 추가</button></div>
+    <div id="shelf-tools" class="toolbar">
+      <input id="shelf-search" type="search" aria-label="작품 검색" placeholder="작품명 검색">
+      <button id="toggle-add" class="primary" aria-expanded="false" aria-controls="add-panel"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>작품 추가</button>
+    </div>
+    <form class="toolbar hidden" id="add-panel"><input id="add-url" required aria-label="소설 주소" type="url" placeholder="소설 작품 또는 회차 URL"><button class="primary" id="add-work">등록</button></form>
+    <section id="resume-card" class="card hidden"><small class="muted">최근 읽은 작품</small>
+      <h2 id="resume-title"></h2><div id="resume-detail"></div>
+      <progress id="resume-ratio" max="1" aria-label="읽기 진행률"></progress>
+      <button id="resume-book" class="primary">이어서 읽기</button>
+    </section>
+    <div class="toolbar" id="shelf-results"><strong id="shelf-count" style="margin-right:auto" aria-live="polite"></strong>
+      <select id="shelf-order" aria-label="작품 정렬"><option value="recent">최근 읽은 순</option><option value="name">제목순</option><option value="favorite">즐겨찾기만</option></select>
+    </div>
     <p class="message" id="library-message"></p>
     <div id="library-list" class="card"></div>
   </section>
@@ -110,21 +251,50 @@
     </div>
     <p class="message" id="work-message"></p>
     <p class="message" id="work-collection-status" role="status"></p>
+    <form id="chapter-tools" class="toolbar">
+      <input type="search" id="chapter-search" aria-label="회차 번호 또는 제목 검색" placeholder="회차 번호 또는 제목 검색">
+      <button>바로 이동</button>
+    </form>
+    <div class="toolbar" id="chapter-filters">
+      <select id="chapter-filter" aria-label="회차 필터"><option value="">전체</option><option value="ready">저장됨</option><option value="translated">번역됨</option></select>
+      <button id="chapter-current">읽던 회차 찾기</button>
+      <small id="chapter-count" class="muted" role="status"></small>
+    </div>
     <div id="episode-list" class="card"></div>
   </section>
 </main>
 <main class="shell hidden" id="manage">
   <header><h1>소설 데이터 관리</h1><div class="controls"><button id="manage-refresh">새로고침</button><button id="manage-back">읽던 작품</button></div></header>
-  <section class="card" id="resources" aria-labelledby="resources-heading">
-    <div class="controls"><h2 id="resources-heading">서버 리소스</h2><button id="resources-refresh">리소스 새로고침</button></div>
-    <p id="resources-status" class="muted" role="status">확인 중…</p>
-    <div class="resource-grid">
-      <div><h3>RAM</h3><p id="resource-memory">확인 중…</p><p id="resource-memory-detail" class="muted"></p><p id="resource-swap" class="muted"></p></div>
-      <div><h3>디스크</h3><p id="resource-disk">확인 중…</p><p id="resource-disk-free" class="muted"></p><p class="muted">DB가 저장된 파일시스템 전체 기준</p></div>
-      <div><h3>DB 용량</h3><p id="resource-db">확인 중…</p><p id="resource-db-detail" class="muted"></p><p id="resource-db-free" class="muted"></p></div>
-    </div>
-    <p class="muted">이 화면이 보일 때만 10초마다 갱신합니다. DB에서 내용을 삭제해도 파일 크기는 바로 줄지 않으며, 빈 공간을 다음 저장에 재사용합니다.</p>
+
+  <nav id="manage-tabs" aria-label="관리 분류">
+    <button id="tab-works" aria-pressed="true">작품</button>
+    <button id="tab-collection">수집</button>
+    <button id="tab-translation">번역</button>
+    <button id="tab-server">서버</button>
+  </nav>
+  <p id="manage-message" class="message" role="status"></p>
+  <section id="panel-works">
+    <input type="search" id="manage-search" placeholder="작품 제목 검색" aria-label="작품 제목 검색">
+    <p id="manage-empty" hidden>검색 결과가 없습니다.</p>
+    <div id="manage-list"></div>
   </section>
+  <section id="panel-collection" hidden>
+    <section class="card"><h2>수집 작업</h2><div id="queue-collection"></div></section>
+  <section class="card"><h2>수집 도메인 관리</h2>
+    <form id="source-add-form" class="toolbar"><input id="source-add-host" aria-label="새 수집 도메인" placeholder="예: toki33.com" maxlength="80" autocapitalize="none" spellcheck="false" required><button>도메인 등록</button></form>
+    <p class="muted">newtoki숫자.org · toki숫자.com · www.69shuba.com을 지원합니다. https://와 경로 없이 입력하세요. 작품의 같은 사이트 계열 안에서 출처를 변경할 수 있습니다.</p>
+    <form id="source-delete-form" class="toolbar">
+      <label for="source-delete-host">삭제할 도메인</label><select id="source-delete-host" aria-describedby="source-delete-help" required></select>
+      <button class="danger" disabled>도메인 삭제</button>
+    </form>
+    <p id="source-delete-help" class="muted">사용 중인 도메인은 작품의 출처를 먼저 변경해야 삭제할 수 있습니다.</p>
+  </section>
+
+  </section>
+  <section id="panel-translation" hidden>
+    <section class="card"><h2>번역 작업</h2><p id="manage-model"></p><button id="manage-account">ChatGPT 연결 설정</button>
+      <div id="queue-translation"></div></section>
+    <section class="card"><h2>작품별 용어집</h2><div id="glossary-links"></div></section>
   <section class="card" id="translation-usage" aria-labelledby="translation-usage-heading">
     <h2 id="translation-usage-heading">번역 토큰 · API 요금 환산액</h2>
     <p class="muted">ChatGPT OAuth의 실제 청구액이 아닙니다. 이 뷰어의 읽기·미리 번역·재시도 요청 중 서버가 보고한 토큰만 집계합니다. 진행 중 토큰은 응답 완료 후 반영하며 다른 앱의 사용량은 포함하지 않습니다. 리소스와 함께 10초마다 갱신합니다.</p>
@@ -138,22 +308,23 @@
     <h3>작품별 누적</h3><ul id="usage-works"></ul>
     <details><summary>최근 번역 요청 20건</summary><ul id="usage-recent"></ul></details>
   </section>
-  <p class="muted">전체 삭제는 읽은 회차·위치, 회차 목록, 저장 본문과 수집 작업을 제거합니다. 다른 기기에는 다음 동기화 때 반영됩니다. 사용량 이력은 작품 연결 정보를 제거한 뒤 누적 집계에 남으며 재업로드 방지용 삭제 표시와 기존 서버 백업도 남습니다.</p>
-  <section class="card"><h2>수집 도메인 관리</h2>
-    <form id="source-add-form" class="toolbar"><input id="source-add-host" aria-label="새 수집 도메인" placeholder="예: toki33.com" maxlength="80" autocapitalize="none" spellcheck="false" required><button>도메인 등록</button></form>
-    <p class="muted">newtoki숫자.org · toki숫자.com · www.69shuba.com을 지원합니다. https://와 경로 없이 입력하세요. 작품의 같은 사이트 계열 안에서 출처를 변경할 수 있습니다.</p>
-    <form id="source-delete-form" class="toolbar">
-      <label for="source-delete-host">삭제할 도메인</label><select id="source-delete-host" aria-describedby="source-delete-help" required></select>
-      <button class="danger" disabled>도메인 삭제</button>
-    </form>
-    <p id="source-delete-help" class="muted">사용 중인 도메인은 작품의 출처를 먼저 변경해야 삭제할 수 있습니다.</p>
+  </section>
+  <section id="panel-server" hidden>
+  <section class="card" id="resources" aria-labelledby="resources-heading">
+    <div class="controls"><h2 id="resources-heading">서버 리소스</h2><button id="resources-refresh">리소스 새로고침</button></div>
+    <p id="resources-status" class="muted" role="status">확인 중…</p>
+    <div class="resource-grid">
+      <div><h3>RAM</h3><p id="resource-memory">확인 중…</p><p id="resource-memory-detail" class="muted"></p><p id="resource-swap" class="muted"></p></div>
+      <div><h3>디스크</h3><p id="resource-disk">확인 중…</p><p id="resource-disk-free" class="muted"></p><p class="muted">DB가 저장된 파일시스템 전체 기준</p></div>
+      <div><h3>DB 용량</h3><p id="resource-db">확인 중…</p><p id="resource-db-detail" class="muted"></p><p id="resource-db-free" class="muted"></p></div>
+    </div>
+    <p class="muted">이 화면이 보일 때만 10초마다 갱신합니다. DB에서 내용을 삭제해도 파일 크기는 바로 줄지 않으며, 빈 공간을 다음 저장에 재사용합니다.</p>
   </section>
   <details class="card"><summary>작품 백업 파일 복원</summary>
     <p class="muted">작품별 JSON 또는 JSON.GZ 파일(압축 해제 후 최대 64 MB)을 복원합니다. 같은 작품의 목록·본문·읽은 위치를 교체하며, 다른 작품과 계정은 유지합니다. 복원 후 수집은 일시정지됩니다. 백업은 암호화되지 않으므로 안전하게 보관하세요.</p>
     <form id="restore-form"><input id="restore-file" type="file" accept=".json,.gz,application/json,application/gzip" aria-label="작품 백업 파일" required><button>파일 복원</button></form>
   </details>
-  <p id="manage-message" class="message" role="status"></p>
-  <div id="manage-list"></div>
+  </section>
 </main>
 <main class="shell hidden" id="account">
   <header><h1>계정·연결된 기기</h1><button id="account-back">읽던 작품</button></header>
@@ -193,8 +364,8 @@
 </main>
 <article id="reader" class="hidden">
   <h1 id="reader-title"></h1>
-  <p class="muted">좌측 여백: 한 화면 위로 · 우측 여백: 한 화면 아래로</p>
-  <button id="reader-language" class="hidden">원문 미리보기</button>
+  <div id="reading-meter" class="hidden" aria-hidden="true"></div>
+  <p class="muted hidden" id="tap-guide"></p>
   <p class="message" id="reader-message" role="status"></p>
   <p class="muted hidden" id="translation-progress"></p>
   <div id="content"></div>
@@ -203,20 +374,32 @@
     <button id="resume-latest" class="primary">최신 읽던 회차로 이동</button>
   </aside>
   <div id="reader-nav">
-    <div id="reader-status"><span id="current-episode" aria-live="polite"></span><span id="save-feedback" role="status"></span></div>
-    <button id="previous">◀ 이전화</button><button id="next" class="primary">다음화 ▶</button>
-    <button id="show-list">☰ 목록</button><button id="manual-save">💾 저장</button><button id="show-settings">⚙ 설정</button>
+    <div id="reader-status"><span id="current-episode" aria-live="polite"></span><span id="reading-percent"></span>
+      <button id="reader-language" class="hidden">원문 미리보기</button><span id="save-feedback" role="status"></span></div>
+    <button id="previous"><svg aria-hidden="true" class="icon"><use href="#i-prev"/></svg>이전화</button>
+    <button id="show-list"><svg aria-hidden="true" class="icon"><use href="#i-list"/></svg>목록</button>
+    <button id="manual-save"><svg aria-hidden="true" class="icon"><use href="#i-save"/></svg><span>저장</span></button>
+    <button id="show-settings" aria-controls="settings" aria-expanded="false"><svg aria-hidden="true" class="icon"><use href="#i-settings"/></svg>설정</button>
+    <button id="next"><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg>다음화</button>
   </div>
 </article>
-<aside id="settings" class="hidden">
-  <div class="controls"><button data-theme="dark">☾ 야간 다크</button><button data-theme="paper">☀ 주간 종이색</button></div>
+<aside id="settings" class="hidden" aria-label="읽기 설정">
+  <div class="panel-title"><strong>읽기 설정</strong><button id="close-settings" aria-label="닫기"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+  <div class="themes"><button data-theme="dark"><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg>야간 다크</button><button data-theme="paper"><svg aria-hidden="true" class="icon"><use href="#i-sun"/></svg>주간 종이색</button></div>
   <label>글자 크기 <span id="font-value"></span><input id="font" type="range" min="12" max="32"></label>
   <label>본문 너비 <span id="width-value"></span><input id="width" type="range" min="360" max="1400" step="10"></label>
   <label>줄 간격 <span id="lh-value"></span><input id="lh" type="range" min="1.4" max="3" step="0.1"></label>
   <label>따뜻한 색감 <span id="warm-value"></span><input id="warm" type="range" min="0" max="100"></label>
-  <button id="close-settings">닫기</button>
-  <button id="reader-account">계정·기기</button>
-  <button id="reader-manage">작품 관리</button>
+  <label class="option"><input type="checkbox" id="meter">화면 위에 진행률 표시</label>
+  <details><summary>터치와 화면 이동</summary>
+    <label class="option"><input type="checkbox" id="taps">화면 양쪽을 눌러 이동</label>
+    <label class="option"><input type="checkbox" id="reverse">왼손 모드 · 왼쪽을 눌러 아래로</label>
+    <label class="option"><input type="checkbox" id="smooth">부드럽게 이동</label>
+    <label>한쪽 터치 영역 <span id="edge-value"></span><input id="edge" type="range" min="5" max="45" step="5"></label>
+    <label>화면 이동 거리 <span id="distance-value"></span><input id="distance" type="range" min="50" max="100" step="5"></label>
+  </details>
+  <button id="reset-reading">기본 설정으로 복원</button>
+  <div class="links"><button id="reader-account">계정·기기</button><button id="reader-manage">작품 관리</button></div>
 </aside>
 <dialog id="site-verification" aria-labelledby="site-heading" aria-describedby="site-help">
   <header><h2 id="site-heading">사이트 확인</h2><button id="site-close" autofocus>닫기</button></header>
@@ -230,6 +413,11 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  function icon(name) {
+    const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), use=document.createElementNS(ns,'use');
+    svg.setAttribute('class','icon'); svg.setAttribute('aria-hidden','true');
+    use.setAttribute('href','#i-'+name); svg.append(use); return svg;
+  }
   const state = { workId:'', episodeId:'', language:'ko', work:null, remote:null, writable:false, reading:false, manualSaving:false, saveCancelled:false, transitionFrom:'', poll:null, save:null, saving:Promise.resolve(), workRequest:0 };
   let navScrollY=0, navKeepUntil=0;
   let resourcesTimer=null, resourcesLoading=false, progressChecking=false;
@@ -239,12 +427,13 @@
     navScrollY=scrollY;
   }
   let authInfo = {configured:false};
-  const defaults = { theme:'dark', font:18, width:720, lh:2, warm:45 };
+  const defaults = { theme:'dark', font:18, width:720, lh:2, warm:45, edge:null, distance:85, smooth:true, reverse:false, taps:true, meter:false };
   let cfg = { ...defaults };
   try { cfg = { ...defaults, ...JSON.parse(localStorage.getItem('readerAppSettings') || '{}') }; } catch (_) {}
-  const bounds = {font:[12,32],width:[360,1400],lh:[1.4,3],warm:[0,100]};
+  const bounds = {font:[12,32],width:[360,1400],lh:[1.4,3],warm:[0,100],edge:[5,45],distance:[50,100]};
   function theme() {
     for (const [key,[lo,hi]] of Object.entries(bounds)) {
+      if(key==="edge" && cfg.edge===null)continue;
       const value=Number(cfg[key]); cfg[key]=Math.max(lo,Math.min(hi,Number.isFinite(value)?value:defaults[key]));
     }
     cfg.theme = cfg.theme === 'paper' ? 'paper' : 'dark';
@@ -256,14 +445,75 @@
     for (const [key,value] of Object.entries(values)) root.setProperty('--'+key,value);
     root.setProperty('--font',cfg.font+'px'); root.setProperty('--width',cfg.width+'px'); root.setProperty('--lh',cfg.lh);
     document.documentElement.style.colorScheme = paper ? 'light' : 'dark';
-    for (const key of Object.keys(bounds)) { $(key).value=cfg[key]; $(key+'-value').textContent=cfg[key]+(key==='font'||key==='width'?'px':key==='warm'?'%':''); }
-    localStorage.setItem('readerAppSettings',JSON.stringify(cfg));
+    for (const key of Object.keys(bounds)) {
+      const value=cfg[key]??(innerWidth<=600?35:15);
+      $(key).value=value;
+      $(key+'-value').textContent=value+(['font','width'].includes(key)?'px':key==='lh'?'':'%');
+    }
+    for(const id of ['meter','reverse','smooth','taps'])$(id).checked=cfg[id];
+    for(const b of document.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed',String(cfg.theme===b.dataset.theme));
+    updateReadingMeter();
+    try { localStorage.setItem('readerAppSettings',JSON.stringify(cfg)); } catch (_) {}
+  }
+  function updateReadingMeter() {
+    const pct=Math.round(Math.min(1,Math.max(0,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)))*100);
+    $('reading-percent').textContent=state.reading?'· '+pct+'%':'';
+    $('reading-meter').classList.toggle('hidden',!cfg.meter || !state.reading);
+    $('reading-meter').style.transform='scaleX('+pct/100+')';
+  }
+  function changeReading(update) {
+    // The sheet may cover the anchor, and the top of the screen can fall in a paragraph gap.
+    const paragraphs=$('content').children;
+    let low=0, high=paragraphs.length;
+    while(low<high){
+      const mid=(low+high)>>1;
+      if(paragraphs[mid].getBoundingClientRect().bottom<0)low=mid+1;
+      else high=mid;
+    }
+    const el=scrollY>0 && paragraphs[low]?.matches('p') ? paragraphs[low] : null;
+    const top=el?.getBoundingClientRect().top;
+    update();theme();
+    if(el)scrollBy(0,el.getBoundingClientRect().top-top);
+    navScrollY=scrollY;
   }
   theme();
-  for (const key of Object.keys(bounds)) $(key).addEventListener('input',e=>{cfg[key]=e.target.value;theme();});
-  document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.theme;theme();});
-  $('show-settings').onclick=()=> $('settings').classList.toggle('hidden');
-  $('close-settings').onclick=()=> $('settings').classList.add('hidden');
+  for (const key of Object.keys(bounds)) {
+    const input=$(key),label=input.parentElement, group=document.createElement('div'), steps=document.createElement('div');
+    label.before(group);group.className='adjustment';label.htmlFor=key;
+    steps.className='steps';group.append(label,steps);
+    const stepButton=(dir)=>{
+      const b=document.createElement('button');b.textContent=dir>0?'＋':'−';
+      b.setAttribute('aria-label',label.firstChild.textContent.trim()+(dir>0?' 늘리기':' 줄이기'));
+      b.onclick=()=>{input.stepUp(dir);input.dispatchEvent(new Event('input'));};return b;
+    };
+    steps.append(stepButton(-1),input,stepButton(1));
+    input.oninput=()=>changeReading(()=>{cfg[key]=input.value;});
+  }
+  for(const id of ['meter','reverse','smooth','taps'])$(id).onchange=()=>changeReading(()=>{cfg[id]=$(id).checked;});
+  document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>changeReading(()=>{cfg.theme=b.dataset.theme;}));
+  $('reset-reading').onclick=()=>changeReading(()=>{cfg={...defaults};});
+  function displaySettings(open) {
+    $('settings').classList.toggle('hidden',!open);
+    $('show-settings').setAttribute('aria-expanded',String(open));
+    if(open) {
+      $('settings').scrollTop=0;
+      $('close-settings').focus({preventScroll:true});
+    } else {
+      // Reflow from a font or line-height adjustment must not hide the bar.
+      setNavVisible(true);
+      $('show-settings').focus({preventScroll:true});
+    }
+  }
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--nav-height',$('reader-nav').offsetHeight+'px')).observe($('reader-nav'));
+  $('show-settings').onclick=()=>displaySettings($('settings').classList.contains('hidden'));
+  $('close-settings').onclick=()=>displaySettings(false);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('settings').classList.contains('hidden'))displaySettings(false);});
+  document.addEventListener('click',e=>{
+    if(!$('settings').classList.contains('hidden')&&!e.target.closest('#settings,#show-settings')) {
+      displaySettings(false);pageTap=null;e.stopImmediatePropagation();e.preventDefault();
+    }
+  },true);
+  window.addEventListener('resize',()=>{if(cfg.edge===null)theme();else updateReadingMeter();});
   async function api(path, data, keepalive=false) {
     const options = data===undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json','X-Reader-App':'1'},body:JSON.stringify(data),keepalive};
     const response = await fetch('/app/api/'+path,options);
@@ -282,7 +532,29 @@
     for(const id of ['login','home','reader','account','manage']) $(id).classList.toggle('hidden',id!==name);
     if(name!=='manage'){clearTimeout(resourcesTimer);resourcesTimer=null;}
   };
-  const note = (id,message) => $(id).textContent=message || '';
+  let toastTimer;
+  function toast(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent=message;
+    toastTimer=setTimeout(()=>{$('toast').textContent='';},4000);
+  }
+  function note(id,message,duplicateNotice=false) {
+    // The fixed cross-device banner already carries this warning. Inserting a
+    // second line above the book would move the reader on foreground resume.
+    if(id==='reader-message')$(id).classList.toggle('duplicate-notice',duplicateNotice);
+    $(id).textContent=message || '';
+    if(message && ['manage-message','account-message','pair-message','library-message'].includes(id)
+      && !/^(저장 현황 불러오는 중|\d+개 작품$|관리할 소설 데이터가 없습니다)/.test(message)) {
+      const box=$(id).getBoundingClientRect();
+      if(box.height && (box.top<0 || box.bottom>innerHeight))toast(message);
+    }
+  }
+  history.scrollRestoration='manual';
+  function setRoute(url) {
+    if(location.pathname+location.search+location.hash===url)return;
+    history.pushState({},'',url);
+    scrollTo(0,0);
+  }
   const clearPoll = () => { if(state.poll) clearTimeout(state.poll); state.poll=null; };
   const poll = (fn) => { clearPoll(); state.poll=setTimeout(fn,2000); };
   const node = (tag,text) => { const el=document.createElement(tag); el.textContent=text; return el; };
@@ -349,7 +621,18 @@
     if(!siteView)return;clearTimeout(siteView.timer);
     if(!document.hidden && siteView.session)siteAction(siteView,'frame');
   });
-  window.addEventListener('popstate',()=>{if(siteView)$('site-verification').close();});
+  let routeRequest=0;
+  window.addEventListener('popstate',async()=>{
+    const serial=++routeRequest;
+    if(siteView)$('site-verification').close();
+    if(!$('settings').classList.contains('hidden'))displaySettings(false);
+    clearPoll();clearTimeout(state.save);state.workRequest++;
+    await savePosition(false);
+    if(serial!==routeRequest)return;
+    state.reading=false;
+    scrollTo(0,0);
+    try {await enter(serial);} catch {toast('이동하지 못했습니다. 연결을 확인하고 새로고침하세요.');}
+  });
   function bytes(value) {
     if(value===null || value===undefined || !Number.isFinite(value))return '확인 불가';
     let unit=0;const units=['B','KiB','MiB','GiB','TiB'];
@@ -389,6 +672,29 @@
       const info=await api('manage/resources'),memory=info.memory,disk=info.disk,db=info.database;
       if($('manage').classList.contains('hidden'))return;
       renderTranslationUsage(info.translation_usage);
+      const model=info.translation_model;
+      $('manage-model').textContent=model?.connected?model.model+(model.available?' · 마지막 확인 시 사용 가능':' · 권한 확인 필요'):'ChatGPT 연결 필요';
+      for(const type of ['collection','translation']){
+        const data=info[type+'_queue'], target=$('queue-'+type);
+        if(!data)continue;
+        const names={running:'진행 중',queued:'대기',verification:'사이트 확인',error:'실패',capacity:'용량 부족'};
+        const summary=Object.entries(data.counts).map(([key,n])=>(names[key]||key)+' '+n+'건').join(' · ');
+        if(target.dataset.snapshot===JSON.stringify(data))continue;
+        target.dataset.snapshot=JSON.stringify(data);
+        const list=node('ul','');list.className='jobs';
+        target.replaceChildren(node('p',summary||'대기 또는 진행 중인 작업이 없습니다.'),list);
+        for(const job of data.items){
+          const item=node('li',job.work_title+' · '+(job.episode_title||'회차 목록'));
+          item.append(node('small',(names[job.state]||job.state)+(job.paused?' · 수집 일시정지':'')+(job.error?' · '+job.error:'')));
+          if(job.state==='verification'){
+            const button=node('button','사이트 확인');button.onclick=()=>openSiteVerification(job.work_id);item.append(button);
+          } else if(job.state==='error'||job.state==='capacity'){
+            const button=node('button','작품 열기');button.onclick=()=>focusManagedWork(job.work_id);item.append(button);
+          }
+          list.append(item);
+        }
+        target.append(node('small','10초마다 갱신 · 진행, 확인, 실패 순으로 최대 30건 표시'));
+      }
       $('resource-memory').textContent='사용 '+usage(memory.used,memory.total);
       $('resource-memory-detail').textContent='사용 가능 '+bytes(memory.available)+' · '+(memory.source==='cgroup'?'컨테이너 cgroup 한도 기준, 캐시 포함':'운영체제 제공값, 회수 가능한 캐시 제외')
         +(memory.source!=='cgroup'&&memory.cache_inclusive!==null?' · cgroup 캐시 포함 사용량 '+bytes(memory.cache_inclusive):'');
@@ -422,14 +728,57 @@
   window.addEventListener('focus',checkReaderProgress);
   window.addEventListener('pageshow',checkReaderProgress);
   window.addEventListener('online',checkReaderProgress);
+
+  function manageTab(active){
+    for(const key of ['works','collection','translation','server']){
+      $('tab-'+key).setAttribute('aria-pressed',String(key===active));
+      $('panel-'+key).hidden=key!==active;
+    }
+  }
+  for(const key of ['works','collection','translation','server'])$('tab-'+key).onclick=()=>manageTab(key);
+  $('manage-account').onclick=()=>accountScreen();
+  function filterManaged(){
+    let visible=0;
+    const q=$('manage-search').value.trim().toLowerCase();
+    for(const card of $('manage-list').children){
+      card.hidden=!card.querySelector('h2').textContent.toLowerCase().includes(q);
+      if(!card.hidden)visible++;
+    }
+    $('manage-empty').hidden=!q||!!visible;
+  }
+  $('manage-search').oninput=filterManaged;
+  function focusManagedWork(id,terms=false){
+    manageTab('works');$('manage-search').value='';filterManaged();
+    const card=Array.from($('manage-list').children).find(c=>c.dataset.workId===id);
+    if(!card)return;
+    const options=card.querySelector('.work-options');options.open=true;
+    const target=terms?card.querySelector('textarea'):card;
+    target.scrollIntoView({block:'start'});if(terms)target.focus();
+  }
+  async function manageWork(id){await manageScreen();focusManagedWork(id);}
   async function manageScreen() {
+    if($('manage').classList.contains('hidden')){manageTab('works');$('manage-search').value='';}
     await savePosition(false); clearTimeout(state.save); clearPoll();
     state.workRequest++;state.reading=false;state.writable=false;state.episodeId='';
-    $('settings').classList.add('hidden');show('manage');
+    if(!$('settings').classList.contains('hidden'))displaySettings(false);
+    show('manage');
     refreshResources();
-    history.replaceState({},'', '/app/manage');note('manage-message','저장 현황 불러오는 중…');
+    setRoute('/app/manage');note('manage-message','저장 현황 불러오는 중…');
     try {
-      const result=await api('manage'),rows=result.works,list=$('manage-list');list.replaceChildren();
+      await renderManaged();
+    }catch(e){note('manage-message',e.message);}
+  }
+  async function renderManaged(changed=''){
+      const result=await api('manage'),rows=result.works,list=$('manage-list');
+      if($('manage').classList.contains('hidden'))return;
+      if(!changed)list.replaceChildren();
+      const old=Array.from(list.children).find(c=>c.dataset.workId===changed);
+      if(old&&!rows.some(r=>r.work_id===changed))old.remove();
+      const links=$('glossary-links');links.replaceChildren();
+      for(const row of rows.filter(r=>r.work_id.startsWith('69shuba-'))){
+        const btn=node('button',row.title);btn.onclick=()=>focusManagedWork(row.work_id,true);links.append(btn);
+      }
+      if(!links.children.length)links.textContent='번역 대상 작품이 없습니다.';
       const deleteHost=$('source-delete-host'),selectedHost=deleteHost.value;
       const usedHosts=new Set(rows.map(row=>row.host));
       const placeholder=node('option','도메인 선택');placeholder.value='';
@@ -441,7 +790,10 @@
       deleteHost.onchange=()=>{$('source-delete-form').querySelector('button').disabled=!deleteHost.value;};
       deleteHost.onchange();
       for(const row of rows) {
+        if(changed&&changed!==row.work_id)continue;
         const card=node('section','');card.className='card';card.dataset.workId=row.work_id;
+        const options=node('details','');options.className='work-options';
+        options.append(node('summary','수집 설정 및 더보기'));
         card.append(node('h2',row.title));
         const read=row.episode_id ? (row.episode_title || '회차 제목 미수집')+' · '+Math.round(row.position*100)+'% 지점' : '읽기 기록 없음';
         card.append(node('p','읽은 위치: '+read));
@@ -486,10 +838,10 @@
           try {
             await api('work/'+row.work_id+'/source',{host});
             if(state.workId===row.work_id)state.work=null;
-            await manageScreen();note('manage-message',`수집 도메인을 ${host}로 변경했습니다.`+(row.paused?' 수집은 일시정지 상태로 유지됩니다.':''));
+            await renderManaged(row.work_id);note('manage-message',`수집 도메인을 ${host}로 변경했습니다.`+(row.paused?' 수집은 일시정지 상태로 유지됩니다.':''));
           } catch(e){note('manage-message','도메인 변경 실패: '+e.message);sourceButton.disabled=false;}
         };
-        card.append(sourceForm);
+        options.append(sourceForm);
         const actions=node('div','');actions.className='controls';
         const open=node('button','회차 목록');open.onclick=()=>openWork(row.work_id);
         async function change(button,path,data,message) {
@@ -497,7 +849,7 @@
           try {
             await api('manage/'+path,{work_id:row.work_id,...data});
             if(state.workId===row.work_id)state.work=null;
-            await manageScreen();note('manage-message',message);
+            await renderManaged(row.work_id);note('manage-message',message);
           } catch(e){note('manage-message',e.message);button.disabled=false;}
         }
         const pause=node('button',row.paused?'수집 재개':'수집 일시정지');
@@ -554,7 +906,7 @@
             }
             change(glossaryButton,'glossary',{glossary},'용어집을 저장했습니다. 기존 번역과 읽은 위치는 유지합니다.');
           };
-          card.append(glossaryForm);
+          options.append(glossaryForm);
         }
         const remove=node('button','이 작품 전체 삭제');remove.className='danger';
         remove.onclick=async()=>{
@@ -563,13 +915,21 @@
           try {
             await api('manage/delete',{work_id:row.work_id,confirm:true});
             if(state.workId===row.work_id){state.workId='';state.work=null;state.remote=null;}
-            await manageScreen();note('manage-message',`「${row.title}」 삭제 완료. 다른 기기는 다음 동기화 때 반영됩니다.`);
+            await renderManaged(row.work_id);note('manage-message',`「${row.title}」 삭제 완료. 다른 기기는 다음 동기화 때 반영됩니다.`);
           } catch(e){note('manage-message','삭제 실패: '+e.message);remove.disabled=false;remove.textContent='이 작품 전체 삭제';}
         };
-        actions.append(open,pause,retry,backup,clear,remove);card.append(actions,settings);list.append(card);
+        actions.append(open,pause);
+        if(row.errors||row.failed)actions.append(retry);
+        else options.append(retry);
+        const danger=node('details','');
+        danger.append(node('summary','삭제 옵션'),node('p','전체 삭제는 읽기 기록과 저장 데이터를 지웁니다. 사용량 집계와 서버 백업은 남습니다.'),clear,remove);
+        options.append(settings,backup,danger);
+        card.append(actions,options);
+        if(old){options.open=old.querySelector('.work-options').open;old.replaceWith(card);}
+        else list.append(card);
       }
-      note('manage-message',rows.length?rows.length+'개 작품':'관리할 소설 데이터가 없습니다.');
-    } catch(e){note('manage-message',e.message);}
+      filterManaged();
+      if(!changed)note('manage-message',rows.length?rows.length+'개 작품':'관리할 소설 데이터가 없습니다.');
   }
   $('manage-open').onclick=manageScreen;$('reader-manage').onclick=manageScreen;
   $('manage-refresh').onclick=manageScreen;$('manage-back').onclick=library;
@@ -674,7 +1034,9 @@
   };
   async function accountScreen() {
     await savePosition(false); clearTimeout(state.save); clearPoll(); state.workRequest++;
-    $('settings').classList.add('hidden'); show('account');
+    if(!$('settings').classList.contains('hidden'))displaySettings(false);
+    show('account');
+    if(!location.hash.startsWith('#connect='))setRoute('/app#devices');
     try {
       loginFields(await api('me'));
       if(!authInfo.authenticated) {show('login');return;}
@@ -739,9 +1101,57 @@
     };
     $(id).append(document.createElement('br'),verify,document.createTextNode(' '),button);
   }
+  function shelfName(row) {
+    return row.work_title && row.work_title!=='소설 '+row.work_id ? row.work_title : row.title || row.work_title || '소설 '+row.work_id;
+  }
+  function favorite(id) {
+    try {return localStorage.getItem('readerFavorite:'+id)==='1';} catch {return false;}
+  }
+  function shelfDetail(row) {
+    if(!row.episode_id)return '회차 목록 열기';
+    const minutes=Math.floor((Date.now()-row.last_seen)/60000);
+    const ago=minutes<1?'방금':minutes<60?minutes+'분 전':minutes<1440?Math.floor(minutes/60)+'시간 전':new Date(row.last_seen).toLocaleDateString('ko-KR');
+    return (row.episode_title||'저장 회차')+' · '+Math.round(row.position*100)+'% · '+ago;
+  }
+  function renderShelf(rows) {
+    const list=$('library-list'),query=$('shelf-search').value.trim().toLowerCase(),order=$('shelf-order').value;
+    const results=rows.filter(row=>shelfName(row).toLowerCase().includes(query) && (order!=='favorite'||favorite(row.work_id)));
+    if(order==='name')results.sort((a,b)=>shelfName(a).localeCompare(shelfName(b),'ko'));
+    else results.sort((a,b)=>(b.episode_id?b.last_seen:0)-(a.episode_id?a.last_seen:0));
+    $('shelf-count').textContent=(query||order==='favorite'?'검색 결과 ':'전체 작품 ')+results.length;
+    $('resume-card').classList.toggle('hidden',!!query||order==='favorite'||!rows.some(r=>r.episode_id));
+    list.replaceChildren();
+    if(!results.length)list.append(node('p',!rows.length?'작품 추가를 눌러 첫 소설을 등록하세요.':order==='favorite'&&!query?'별표를 누르면 이 기기의 즐겨찾기에 추가됩니다.':'검색 결과가 없습니다.'));
+    for(const row of results) {
+      const item=node('div','');item.className='item';
+      const info=node('div',''),name=shelfName(row);
+      info.append(node('strong',name),node('small',(row.work_id.startsWith('69shuba-')?'중국어 번역 · ':'')+shelfDetail(row)));
+      const open=node('button',row.episode_id?'이어보기':'목록');open.className='open-book';open.onclick=()=>openWork(row.work_id,row.episode_id);
+      item.append(info,open);
+      if(row.episode_id) {
+        const chapters=node('button','목록');chapters.onclick=()=>openWork(row.work_id);item.append(chapters);
+      }
+      const star=node('button','');star.className='favorite';star.setAttribute('aria-label',name+' 이 기기 즐겨찾기');star.title='이 기기 즐겨찾기';
+      star.append(icon('star'));star.setAttribute('aria-pressed',String(favorite(row.work_id)));
+      star.onclick=()=>{
+        try {
+          const key='readerFavorite:'+row.work_id;
+          if(favorite(row.work_id))localStorage.removeItem(key);else localStorage.setItem(key,'1');
+          if(order==='favorite')renderShelf(rows);else star.setAttribute('aria-pressed',String(favorite(row.work_id)));
+        } catch {note('library-message','이 기기에 즐겨찾기를 저장할 수 없습니다.');}
+      };
+      const manage=node('button','관리');manage.onclick=()=>manageWork(row.work_id);
+      item.append(star,manage);list.append(item);
+    }
+  }
+  function toggleAdd(open) {
+    $('toggle-add').setAttribute('aria-expanded',String(open));$('add-panel').classList.toggle('hidden',!open);
+    if(open)$('add-url').focus();
+  }
+  $('toggle-add').onclick=()=>toggleAdd($('add-panel').classList.contains('hidden'));
   async function library() {
     clearPoll(); state.workRequest++; show('home'); $('library').classList.remove('hidden'); $('work').classList.add('hidden');
-    history.replaceState({},'', '/app');
+    setRoute('/app');
     try {
       const request=state.workRequest;
       let rows=(await api('library')).works;
@@ -752,15 +1162,13 @@
       }
       if(waiting.length)rows=(await api('library')).works;
       if(state.workRequest!==request)return;
-      const list=$('library-list'); list.replaceChildren();
-      if(!rows.length) list.append(node('p','저장된 소설이 없습니다. URL로 추가할 수 있습니다.'));
-      for(const row of rows) {
-        const item=node('div',''); item.className='item';
-        const name=row.work_title && row.work_title!=='소설 '+row.work_id ? row.work_title : row.title || row.work_title || '소설 '+row.work_id;
-        const info=node('div',''); info.append(node('strong',name),node('small',row.episode_title ? '저장 회차 '+row.episode_title : row.episode_id ? '저장된 회차로 이동' : '회차 목록 열기'));
-        const button=node('button',row.episode_id?'이어보기':'목록'); button.onclick=()=>openWork(row.work_id,row.episode_id);
-        item.append(info,button); list.append(item);
+      const latest=rows.find(row=>row.episode_id);
+      if(latest) {
+        $('resume-title').textContent=shelfName(latest);$('resume-detail').textContent=shelfDetail(latest);
+        $('resume-ratio').value=latest.position;$('resume-book').onclick=()=>openWork(latest.work_id,latest.episode_id);
       }
+      $('shelf-search').oninput=$('shelf-order').onchange=()=>renderShelf(rows);
+      renderShelf(rows);
       note('library-message','');
     } catch(e) {note('library-message',e.message);}
   }
@@ -773,8 +1181,52 @@
     clearPoll(); state.workId=workId; show('home'); $('library').classList.add('hidden'); $('work').classList.remove('hidden');
     const request=++state.workRequest; $('episode-list').replaceChildren(); note('work-message','회차 목록 불러오는 중…');
     note('work-collection-status','');
-    history.replaceState({},'', '/app?work='+encodeURIComponent(workId));
+    setRoute('/app?work='+encodeURIComponent(workId)+(desiredEpisode?'&ep='+encodeURIComponent(desiredEpisode)+(language==='zh'?'&language=zh':''):''));
     let listKey='', positioned=false;
+    const search=$('chapter-search'),filter=$('chapter-filter'),list=$('episode-list');
+    search.value='';filter.value='';filter.options[2].hidden=!workId.startsWith('69shuba-');
+    function drawChapters(reset=false) {
+      if(!current()||!state.work||state.work.work?.work_id!==workId)return;
+      const result=state.work,query=search.value.trim().toLowerCase();
+      const top=reset?0:list.scrollTop,items=document.createDocumentFragment(),archive=document.createElement('details');
+      const summary=node('summary','');archive.append(summary);
+      const savedId=result.progress?.episode_id;
+      let count=0,archived=0;
+      for(const chapter of result.episodes) {
+        const title=chapter.title || (chapter.ordinal>0?chapter.ordinal+'화':'보관 회차');
+        const number=title.match(/(?:^|\s|제|第)(\d+)\s*[화회장章]/)?.[1] || String(chapter.ordinal);
+        if(filter.value==='ready' && chapter.state!=='ready'||filter.value==='translated' && !chapter.translated)continue;
+        if(query && (/^\d+$/.test(query) ? Number(number)!==Number(query) : !title.toLowerCase().includes(query)))continue;
+        const button=node('button',title),saved=chapter.episode_id===savedId;
+        const status=chapter.translated?'번역 완료':({notice:'공지 회차',ready:'원문 저장',locked:'잠김',verification:'사이트 확인',error:'수집 실패'})[chapter.state] || '미수집';
+        button.dataset.status=(saved?'읽는 중 '+Math.round(result.progress.position*100)+'% · ':'')+status;
+        button.setAttribute('aria-label',title+' · '+button.dataset.status);
+        if(saved){button.classList.add('current');button.setAttribute('aria-current','true');}
+        button.onclick=()=>openEpisode(chapter.episode_id);
+        if(chapter.ordinal<0) {
+          archive.append(button);archived++;
+          if(saved||query)archive.open=true;
+        } else items.append(button);
+        count++;
+      }
+      if(archived){summary.textContent='보관 회차 '+archived+'개';items.append(archive);}
+      if(!count)items.append(node('p',result.episodes.length?'조건에 맞는 회차가 없습니다.':'표시할 회차가 없습니다.'));
+      $('chapter-current').disabled=!result.episodes.some(ch=>ch.episode_id===savedId);
+      $('chapter-count').textContent=count+'개';
+      list.replaceChildren(items);list.scrollTop=top;
+    }
+    search.oninput=filter.onchange=()=>drawChapters(true);
+    $('chapter-current').onclick=()=>{
+      search.value='';filter.value='';drawChapters(true);
+      const saved=list.querySelector('.current');saved?.focus({preventScroll:true});saved?.scrollIntoView({block:'center'});
+    };
+    $('chapter-tools').onsubmit=e=>{
+      e.preventDefault();
+      if(!search.value.trim()){search.focus();return;}
+      const found=list.querySelectorAll('button');
+      if(found.length===1)found[0].click();
+      else if(found.length>1)found[0].focus();
+    };
     const current=()=>request===state.workRequest && state.workId===workId && !$('home').classList.contains('hidden') && !$('work').classList.contains('hidden');
     async function refresh(initial=false) {
       try {
@@ -788,17 +1240,8 @@
           ? result.work.title : result.progress?.title || result.work?.title || '소설 '+workId;
         $('source-chooser').classList.toggle('hidden',!!result.work?.host);
         $('source').replaceChildren(...result.sources.map(host=>{const option=node('option',host);option.value=host;return option;}));
-        const list=$('episode-list');
-        const key=JSON.stringify([result.progress?.episode_id,result.episodes.map(chapter=>[chapter.episode_id,chapter.title,chapter.ordinal,chapter.state==='notice'])]);
-        if(key!==listKey) {
-          const top=list.scrollTop,items=document.createDocumentFragment();
-          for(const chapter of result.episodes) {
-            const button=node('button',(chapter.ordinal<0?'[보관] ':'')+(chapter.state==='notice'?'[공지 회차] ':'')+(chapter.title || chapter.ordinal+'화'));
-            if(chapter.episode_id===result.progress?.episode_id) button.classList.add('current');
-            button.onclick=()=>openEpisode(chapter.episode_id);items.append(button);
-          }
-          list.replaceChildren(items);list.scrollTop=top;listKey=key;
-        }
+        const key=JSON.stringify([result.progress?.episode_id,result.progress?.position,result.episodes.map(chapter=>[chapter.episode_id,chapter.title,chapter.ordinal,chapter.state,chapter.translated])]);
+        if(key!==listKey) {drawChapters();listKey=key;}
         const job=result.list_job;
         const pending=job?.state==='queued'||job?.state==='running';
         note('work-message',!result.work?.host ? '출처를 선택하세요.'
@@ -845,11 +1288,12 @@
     state.writable=!state.saveCancelled && !!remote && !remote.deleted && (same || !!ahead);
     if(!state.writable) {
       state.transitionFrom='';
+      const hasBanner=!state.saveCancelled && !remote?.deleted && current && stored && current.ordinal>0 && stored.ordinal>current.ordinal;
       note('reader-message',state.saveCancelled ? '저장을 취소하여 자동 저장을 멈췄습니다. 다시 저장하려면 저장 버튼을 누르세요.' : remote?.deleted
         ? '서버에서 삭제된 기록입니다. 자동 저장을 멈췄습니다. 다시 저장하려면 저장 버튼을 누르세요.'
-        : current && stored && current.ordinal>0 && stored.ordinal>current.ordinal
+        : hasBanner
           ? '서버에 더 뒤의 회차가 저장되어 있어 자동 저장을 멈췄습니다.'
-          : '서버 기록과 회차 순서를 확인할 수 없어 자동 저장을 멈췄습니다. 저장 버튼으로 확인하세요.');
+          : '서버 기록과 회차 순서를 확인할 수 없어 자동 저장을 멈췄습니다. 저장 버튼으로 확인하세요.',!!hasBanner);
     } else note('reader-message','');
     updateEpisodeNavigation();progressNotice();
     return state.writable;
@@ -954,7 +1398,8 @@
       : previous===episodeId ? state.transitionFrom : '';
     state.writable=!state.saveCancelled && (!state.remote || (!state.remote.deleted && (!state.remote.episode_id || state.remote.episode_id===episodeId || !!state.transitionFrom)));
     $('content').lang=state.language==='zh'?'zh-Hans':'ko';
-    show('reader'); $('content').replaceChildren(); note('reader-message','본문 불러오는 중…'); scrollTo(0,0);
+    show('reader'); updateReadingMeter(); $('tap-guide').classList.add('hidden');
+    $('content').replaceChildren(); note('reader-message','본문 불러오는 중…'); scrollTo(0,0);
     $('translation-progress').classList.add('hidden');
     progressNotice();
     $('current-episode').textContent='회차 확인 중…'; $('current-episode').title='';
@@ -962,7 +1407,7 @@
     $('reader-language').classList.toggle('hidden',!workId.startsWith('69shuba-'));
     $('reader-language').textContent=language==='zh'?'한국어로 읽기':'원문 미리보기';
     setNavVisible(true);
-    history.replaceState({},'', '/app?work='+workId+'&ep='+episodeId+(language==='zh'?'&language=zh':''));
+    setRoute('/app?work='+workId+'&ep='+episodeId+(language==='zh'?'&language=zh':''));
     const current=()=>state.workId===workId && state.episodeId===episodeId && state.workRequest===request && !$('reader').classList.contains('hidden');
     let pending=false, translationRequested=false;
     function retryCollection(label) {
@@ -1008,9 +1453,17 @@
             note('reader-message','중국어 원문 미리보기입니다. 한국어 읽기 위치는 변경하지 않습니다.');
             return;
           }
-          note('reader-message',state.writable?(info.translation?.state==='ready'?'번역 완료 · 저장된 한국어 본문입니다.':''):state.saveCancelled ? '저장을 취소하여 자동 저장을 멈췄습니다. 다시 저장하려면 저장 버튼을 누르세요.' : state.remote?.deleted
+          note('reader-message',state.writable?'':state.saveCancelled ? '저장을 취소하여 자동 저장을 멈췄습니다. 다시 저장하려면 저장 버튼을 누르세요.' : state.remote?.deleted
             ? '삭제된 기록입니다. 다시 저장하려면 저장 버튼을 누르세요.'
             : '서버에는 다른 회차가 저장되어 있습니다. 이 회차는 로컬에서만 읽습니다.');
+          if(state.writable && info.translation?.state==='ready')toast('번역 완료 · 저장된 한국어 본문입니다.');
+          try {
+            if(cfg.taps && !localStorage.getItem('readerTapGuide')) {
+              $('tap-guide').textContent=cfg.reverse?'왼쪽을 누르면 아래로, 오른쪽은 위로 이동합니다.':'오른쪽을 누르면 아래로, 왼쪽은 위로 이동합니다.';
+              $('tap-guide').classList.remove('hidden');
+              localStorage.setItem('readerTapGuide','shown');
+            }
+          } catch (_) {}
           // Restore the saved position once the font has set the final line breaks.
           await document.fonts?.load('1em "Maru Buri"','한글').catch(()=>{});
           if(!current())return;
@@ -1019,7 +1472,7 @@
             if(state.workId!==workId || state.episodeId!==episodeId || state.workRequest!==request) return;
             navScrollY=ratio*Math.max(0,document.documentElement.scrollHeight-innerHeight);
             scrollTo(0,navScrollY);
-            state.reading=true;
+            state.reading=true;updateReadingMeter();
             $('manual-save').disabled=state.manualSaving;
             if(state.transitionFrom || !state.remote?.episode_id) savePosition(false);
           });
@@ -1088,7 +1541,12 @@
   async function savePosition(manual, keepalive=false) {
     if(!state.reading||state.language==='zh'||!state.workId||!state.episodeId||$('reader').classList.contains('hidden')) return;
     const workId=state.workId, episodeId=state.episodeId;
-    const ratio=Math.max(0,Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));
+    const extent=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+    // A restored fractional position rounds to the nearest CSS pixel. Don't create
+    // a new revision for that rounding when the browser hides or reloads the tab.
+    if(!manual && state.writable && !state.remote?.deleted && state.remote?.episode_id===episodeId
+       && Math.abs(scrollY-state.remote.position*extent)<0.51 && !checkpoint(workId))return;
+    const ratio=Math.max(0,Math.min(1,scrollY/extent));
     try { sessionStorage.setItem('readerPosition:'+workId+':'+episodeId,String(ratio)); } catch (_) {}
     if(!state.writable && !manual) return;
     // Persist synchronously before a background tab can be suspended.
@@ -1155,14 +1613,16 @@
       || Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10
       || e.target.closest('#reader-nav,#progress-notice, a,button,input,select,textarea,label,[contenteditable]')
       || window.getSelection()?.toString())return;
-    const edge=innerWidth<=600 ? .35 : .15, x=e.clientX/innerWidth;
+    if(!cfg.taps)return;
+    const edge=(cfg.edge??(innerWidth<=600?35:15))/100, x=e.clientX/innerWidth;
     const direction=x<edge ? -1 : x>1-edge ? 1 : 0;
     if(!direction)return;
     const height=(window.visualViewport?.height || innerHeight)-$('reader-nav').getBoundingClientRect().height;
-    scrollBy({top:direction*Math.max(1,Math.round(height*.85)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    scrollBy({top:direction*(cfg.reverse?-1:1)*Math.max(1,Math.round(height*cfg.distance/100)),behavior:!cfg.smooth || matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   });
   window.addEventListener('scroll',()=>{
     if($('reader').classList.contains('hidden'))return;
+    updateReadingMeter();
     clearTimeout(state.save);state.save=setTimeout(()=>savePosition(false),700);
     if(!state.reading || state.manualSaving || performance.now()<navKeepUntil || !$('settings').classList.contains('hidden')){navScrollY=scrollY;return;}
     const delta=scrollY-navScrollY, atBottom=scrollY+innerHeight>=document.documentElement.scrollHeight-24;
@@ -1179,23 +1639,38 @@
     state.manualSaving=true;
     setNavVisible(true);
     const button=$('manual-save'), workId=state.workId, episodeId=state.episodeId;
-    button.disabled=true; button.textContent='저장 중…'; $('save-feedback').textContent='서버에 저장 중…';
+    button.disabled=true; button.querySelector('span').textContent='저장 중…'; $('save-feedback').textContent='서버에 저장 중…';
     try {
       const saved=await savePosition(true);
       if(state.workId===workId && state.episodeId===episodeId)
         $('save-feedback').textContent=saved===true?'✓ 서버에 저장했습니다':saved===false?'저장 실패 · 다시 눌러주세요':'저장을 취소했습니다';
     } catch(e) {
       if(state.workId===workId && state.episodeId===episodeId)$('save-feedback').textContent='저장 실패 · 다시 눌러주세요';
-    } finally {state.manualSaving=false;navKeepUntil=performance.now()+2500;button.textContent='💾 저장';button.disabled=!state.reading;}
+    } finally {state.manualSaving=false;navKeepUntil=performance.now()+2500;button.querySelector('span').textContent='저장';button.disabled=!state.reading;
+      if($('save-feedback').textContent.includes('✓')) {
+        button.classList.add('saved');button.querySelector('use').setAttribute('href','#i-check');
+        setTimeout(()=>{button.classList.remove('saved');button.querySelector('use').setAttribute('href','#i-save');
+          if($('save-feedback').textContent.includes('✓'))$('save-feedback').textContent='';
+        },2500);
+      }}
   };
   $('show-list').onclick=()=>openWork(state.workId);
   $('back-library').onclick=library;
   $('refresh-list').onclick=async()=>{await api('work/'+state.workId+'/refresh',{});openWork(state.workId);};
   $('save-source').onclick=async()=>{try{await api('work/'+state.workId+'/source',{host:$('source').value});openWork(state.workId,state.work?.progress?.episode_id || '');}catch(e){note('work-message',e.message);}};
-  $('add-work').onclick=async()=>{try{const result=await api('works',{url:$('add-url').value.trim()});$('add-url').value='';openWork(result.work_id,result.episode_id);}catch(e){note('library-message',e.message);}};
+  $('add-panel').onsubmit=async e=>{
+    e.preventDefault();$('add-work').disabled=true;
+    try {
+      const result=await api('works',{url:$('add-url').value.trim()});
+      $('add-url').value='';toggleAdd(false);openWork(result.work_id,result.episode_id);
+    }catch(e){note('library-message',e.message);}finally{$('add-work').disabled=false;}
+  };
   $('logout').onclick=async()=>{await api('logout',{});clearPoll();show('login');};
-  async function enter() {
-    loginFields(await api('me'));
+  async function enter(serial=routeRequest) {
+    const info=await api('me');
+    if(serial!==routeRequest)return;
+    loginFields(info);
+    if(!info.authenticated){show('login');return;}
     if(location.pathname==='/app/manage') {await manageScreen();return;}
     const pair=new URLSearchParams(location.hash.slice(1)).get('connect');
     if(pair) {await accountScreen();$('pair-code').value=pair; if(authInfo.configured)await findPair(); return;}

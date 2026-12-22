@@ -203,7 +203,9 @@ class AccountTest(unittest.TestCase):
                 expect(device).to_have_count(0)
                 self.assertEqual(self.bearer(secret)[0], 401)
                 page.reload()
-                page.locator('#home').wait_for(state='visible')
+                expect(page.locator('#account')).to_be_visible()
+                page.locator('#account-back').click()
+                expect(page.locator('#home')).to_be_visible()
                 self.assertFalse(page.locator('#login').is_visible())
                 # Run the actual userscript, emulating only Tampermonkey storage/transport.
                 script = browser.new_page(viewport={'width': 390, 'height': 800})
