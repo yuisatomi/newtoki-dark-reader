@@ -534,6 +534,19 @@ class ReaderAppTest(unittest.TestCase):
                 run.assert_called_once_with(reader_sync.connect)
                 sleep.assert_called_once_with(1)
 
+    def test_episode_numbers_and_status_badges(self):
+        parser = NovelLinks("55078")
+        status = ('<span class="tn-ep-status"><span class="tn-ep-pill tn-ep-pill--unread">미읽음</span>'
+                  '<span class="tn-ep-pill tn-ep-pill--read">✓ 읽음</span></span>')
+        for n in range(1, 337):
+            heading = f"{n}화 " if n >= 200 else ""
+            parser.feed(f'<li class="list-item" data-ep="{n}"><div class="wr-num">{n}</div>'
+                        f'<a href="/novel/55078/{n}" class="item-subject">{status}{heading}죽여야 한다 (2)</a></li>')
+        self.assertEqual(parser.links, [(str(n), f"{n}화 · 죽여야 한다 (2)") for n in range(1, 337)])
+        parser.feed(f'<li class="novel-ep-row" data-ep="33"><a class="novel-ep-link" href="/novel/55078/99">'
+                    f'<span class="ne-num">33화</span><span class="ne-title">{status}미읽음 편지 (3)</span></a></li>')
+        self.assertEqual(parser.links[-1], ("99", "33화 · 미읽음 편지 (3)"))
+
     def test_list_parser_and_url_boundary(self):
         html = """<title>작품 - 사이트</title>
           <li class='list-item'><div class='wr-num'>1425</div><div class='wr-subject'>

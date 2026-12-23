@@ -257,6 +257,17 @@ def source_opener(redirect_handler):
     return build_opener(*handlers)
 
 
+def format_episode_title(number, text):
+    title = " ".join(text.split())
+    if not number.isdigit():
+        return title
+    # Only remove a matching heading, never numbers inside the chapter title.
+    title = re.sub(rf"^(?:제\s*)?{number}\s*화(?:\s*[·:：]\s*|\s+|$)", "", title).strip()
+    if re.match(rf"^{number}\s*화", title):
+        return title
+    return f"{number}화 · {title}" if title else f"{number}화"
+
+
 class NovelLinks(HTMLParser):
     def __init__(self, work_id):
         super().__init__(convert_charrefs=True)
@@ -268,7 +279,8 @@ class NovelLinks(HTMLParser):
         self._in_title = False
         self._in_item = False
         self._in_number = False
-        self._in_episode_title = False
+        self._spans = []
+        self._data_ep = ""
         self._number = ""
 
     def handle_starttag(self, tag, attrs):
@@ -277,20 +289,31 @@ class NovelLinks(HTMLParser):
             self._in_title = True
         if tag == "li" and {"list-item", "novel-ep-row"}.intersection(attrs.get("class", "").split()):
             self._in_item = True
-            self._number = attrs.get("data-ep", "")
-        if tag == "span" and "ne-title" in attrs.get("class", "").split():
-            self._in_episode_title = True
+            self._data_ep = (attrs.get("data-ep") or "").strip()
+            self._number = ""
+        if tag == "span":
+            classes = set((attrs.get("class") or "").split())
+            parent = self._spans[-1] if self._spans else None
+            if parent == "skip" or classes.intersection({"tn-ep-status", "tn-ep-pill", "ne-status"}):
+                self._spans.append("skip")
+            elif "ne-title" in classes:
+                self._spans.append("title")
+            else:
+                self._spans.append(parent)
         if self._in_item and tag == "div" and "wr-num" in attrs.get("class", "").split():
             self._in_number = True
         if tag == "a" and attrs.get("href"):
             self._anchor = [attrs["href"], attrs.get("class", ""), []]
 
     def handle_data(self, data):
+        span = self._spans[-1] if self._spans else None
+        if span == "skip":
+            return
         if self._in_title:
             self.title += data
         if self._in_number:
             self._number += data
-        if self._anchor and ("novel-ep-link" not in self._anchor[1].split() or self._in_episode_title):
+        if self._anchor and ("novel-ep-link" not in self._anchor[1].split() or span == "title"):
             self._anchor[2].append(data)
 
     def handle_endtag(self, tag):
@@ -298,8 +321,8 @@ class NovelLinks(HTMLParser):
             self._in_title = False
         if tag == "div":
             self._in_number = False
-        if tag == "span":
-            self._in_episode_title = False
+        if tag == "span" and self._spans:
+            self._spans.pop()
         if tag == "li":
             self._in_item = False
         if tag != "a" or not self._anchor:
@@ -310,11 +333,9 @@ class NovelLinks(HTMLParser):
         match = EPISODE_PATH.fullmatch(parsed.path)
         classes = css_class.split()
         if match and match.group(1) == self.work_id and {"item-subject", "novel-ep-link"}.intersection(classes):
-            title = " ".join((" ".join(parts) if "novel-ep-link" in classes else "".join(parts)).split())
-            number = self._number.strip() if self._in_item else ""
-            if number.isdigit() and not re.match(rf"^{number}\s*화", title):
-                title = f"{number}화 · {title}" if title else f"{number}화"
-            self.links.append((match.group(2), title))
+            title = " ".join(parts) if "novel-ep-link" in classes else "".join(parts)
+            number = self._data_ep if self._data_ep.isdigit() else self._number.strip()
+            self.links.append((match.group(2), format_episode_title(number if self._in_item else "", title)))
         elif parsed.path.rstrip("/") == f"/novel/{self.work_id}":
             page = parse_qs(parsed.query).get("epage", [""])[0]
             if page.isdigit() and int(page) > 0:
