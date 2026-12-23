@@ -386,7 +386,7 @@
 <aside id="settings" class="hidden" aria-label="읽기 설정">
   <div class="panel-title"><strong>읽기 설정</strong><button id="close-settings" aria-label="닫기"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
   <div class="themes"><button data-theme="dark"><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg>야간 다크</button><button data-theme="paper"><svg aria-hidden="true" class="icon"><use href="#i-sun"/></svg>주간 종이색</button></div>
-  <label>글자 크기 <span id="font-value"></span><input id="font" type="range" min="12" max="32"></label>
+  <label>글자 크기 <span id="font-value"></span><input id="font" type="range" min="12" max="64"></label>
   <label>본문 너비 <span id="width-value"></span><input id="width" type="range" min="360" max="1400" step="10"></label>
   <label>줄 간격 <span id="lh-value"></span><input id="lh" type="range" min="1.4" max="3" step="0.1"></label>
   <label>따뜻한 색감 <span id="warm-value"></span><input id="warm" type="range" min="0" max="100"></label>
@@ -430,7 +430,7 @@
   const defaults = { theme:'dark', font:18, width:720, lh:2, warm:45, edge:null, distance:85, smooth:true, reverse:false, taps:true, meter:false };
   let cfg = { ...defaults };
   try { cfg = { ...defaults, ...JSON.parse(localStorage.getItem('readerAppSettings') || '{}') }; } catch (_) {}
-  const bounds = {font:[12,32],width:[360,1400],lh:[1.4,3],warm:[0,100],edge:[5,45],distance:[50,100]};
+  const bounds = {font:[Number($('font').min),Number($('font').max)],width:[360,1400],lh:[1.4,3],warm:[0,100],edge:[5,45],distance:[50,100]};
   function theme() {
     for (const [key,[lo,hi]] of Object.entries(bounds)) {
       if(key==="edge" && cfg.edge===null)continue;
